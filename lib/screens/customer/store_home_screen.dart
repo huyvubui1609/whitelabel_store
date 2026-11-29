@@ -4,6 +4,8 @@ import '../../services/store_service.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/product_card.dart';
 import '../admin/admin_dashboard_screen.dart';
+import 'cart_screen.dart';
+import 'product_detail_screen.dart';
 
 class StoreHomeScreen extends StatefulWidget {
   final StoreConfig config;
@@ -82,14 +84,17 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
             children: [
               IconButton(
                 icon: const Icon(Icons.shopping_cart_outlined),
+                tooltip: 'Xem giỏ hàng',
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Giỏ hàng có ${widget.storeService.cart.length} món (${widget.storeService.cartTotal.toStringAsFixed(0)} ${widget.config.currencySymbol})',
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => CartScreen(
+                        config: widget.config,
+                        storeService: widget.storeService,
                       ),
                     ),
-                  );
+                  ).then((_) => setState(() {}));
                 },
               ),
               if (widget.storeService.cart.isNotEmpty)
@@ -209,6 +214,18 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
                       return ProductCard(
                         product: product,
                         currencySymbol: widget.config.currencySymbol,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ProductDetailScreen(
+                                product: product,
+                                config: widget.config,
+                                storeService: widget.storeService,
+                              ),
+                            ),
+                          ).then((_) => setState(() {}));
+                        },
                         onAddToCart: () {
                           setState(() {
                             widget.storeService.addToCart(product);

@@ -1,0 +1,381 @@
+import 'package:flutter/material.dart';
+import '../../config/store_config.dart';
+import '../../models/order.dart';
+import '../../services/store_service.dart';
+
+/// Screen handling customer checkout, phone & email validation, payment selection, and order creation.
+class CheckoutScreen extends StatefulWidget {
+  final StoreConfig config;
+  final StoreService storeService;
+
+  const CheckoutScreen({
+    super.key,
+    required this.config,
+    required this.storeService,
+  });
+
+  @override
+  State<CheckoutScreen> createState() => _CheckoutScreenState();
+}
+
+class _CheckoutScreenState extends State<CheckoutScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _addressController = TextEditingController();
+
+  String _paymentMethod = 'cod'; // 'cod' or 'bank_transfer'
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
+
+  void _submitOrder() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    if (widget.storeService.cart.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Giỏ hàng của bạn đang trống!')),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    // Business flow: create order through StoreService
+    final order = widget.storeService.createOrder(
+      customerName: _nameController.text.trim(),
+      customerPhone: _phoneController.text.trim(),
+      customerEmail: _emailController.text.trim(),
+      deliveryAddress: _addressController.text.trim(),
+    );
+
+    setState(() => _isSubmitting = false);
+
+    _showSuccessDialog(order);
+  }
+
+  void _showSuccessDialog(Order order) {
+    final currency = widget.config.currencySymbol;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.check_circle, color: Colors.green, size: 28),
+            SizedBox(width: 8),
+            Text('Đặt hàng thành công!'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Cảm ơn bạn đã mua hàng tại ${widget.config.storeName}!',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Mã đơn hàng: #${order.id}',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text('Tổng thanh toán: ${order.totalAmount.toStringAsFixed(0)} $currency'),
+                  const SizedBox(height: 4),
+                  Text('Email nhận hóa đơn: ${order.customerEmail ?? "Không có"}'),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Phương thức: ${_paymentMethod == "cod" ? "Tiền mặt khi nhận hàng (COD)" : "Chuyển khoản ngân hàng"}',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Đơn hàng đã được chuyển đến bộ phận quản trị để xử lý giao hàng.',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            ),
+            onPressed: () {
+              Navigator.of(ctx).pop(); // close dialog
+              Navigator.of(context).popUntil((route) => route.isFirst); // back to home
+            },
+            child: const Text('Về trang chủ'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final currency = widget.config.currencySymbol;
+    final cartItems = widget.storeService.cart;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Xác nhận & Thanh toán'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Order items summary header
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Tóm tắt đơn hàng',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            '${cartItems.length} món',
+                            style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Divider(),
+                      ...cartItems.map((item) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4.0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${item.quantity}x ${item.product.name}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                                Text(
+                                  '${item.totalPrice.toStringAsFixed(0)} $currency',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          )),
+                      const Divider(),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Tổng cộng:', style: TextStyle(fontWeight: FontWeight.bold)),
+                          Text(
+                            '${widget.storeService.cartTotal.toStringAsFixed(0)} $currency',
+                            style: TextStyle(
+                              color: colorScheme.primary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+              const Text(
+                'Thông tin người nhận',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+
+              // Customer Name
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Họ và tên khách hàng *',
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Vui lòng nhập họ và tên' : null,
+              ),
+              const SizedBox(height: 14),
+
+              // Customer Phone
+              TextFormField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Số điện thoại liên hệ *',
+                  prefixIcon: Icon(Icons.phone_outlined),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Vui lòng nhập số điện thoại';
+                  }
+                  if (!RegExp(r'^[0-9]{10,11}$').hasMatch(v.trim())) {
+                    return 'Số điện thoại không hợp lệ (yêu cầu 10-11 chữ số)';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+
+              // Customer Email (Inherited from sweetstore_manager validation rule)
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email nhận hóa đơn điện tử *',
+                  prefixIcon: Icon(Icons.email_outlined),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Vui lòng nhập email nhận hóa đơn';
+                  }
+                  if (!RegExp(r'^[\w\.-]+@[\w\.-]+\.\w{2,}$').hasMatch(v.trim())) {
+                    return 'Địa chỉ email không hợp lệ (ví dụ: name@example.com)';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+
+              // Delivery Address
+              TextFormField(
+                controller: _addressController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Địa chỉ nhận hàng chi tiết *',
+                  prefixIcon: Icon(Icons.location_on_outlined),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Vui lòng nhập địa chỉ nhận hàng' : null,
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Phương thức thanh toán',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+
+              RadioGroup<String>(
+                groupValue: _paymentMethod,
+                onChanged: (val) {
+                  if (val != null) setState(() => _paymentMethod = val);
+                },
+                child: Column(
+                  children: [
+                    RadioListTile<String>(
+                      title: const Text('Thanh toán tiền mặt khi nhận hàng (COD)'),
+                      subtitle: const Text('Nhận hàng kiểm tra và thanh toán trực tiếp'),
+                      value: 'cod',
+                    ),
+                    RadioListTile<String>(
+                      title: const Text('Chuyển khoản ngân hàng'),
+                      subtitle: const Text('Chuyển khoản qua số tài khoản cửa hàng'),
+                      value: 'bank_transfer',
+                    ),
+                  ],
+                ),
+              ),
+
+              if (_paymentMethod == 'bank_transfer')
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade50,
+                    border: Border.all(color: Colors.amber.shade300),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Thông tin tài khoản thụ hưởng:',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('Ngân hàng: Vietcombank (Chi nhánh TP.HCM)'),
+                      Text('Số tài khoản: 0123 456 789'),
+                      Text('Chủ tài khoản: ${widget.config.storeName.toUpperCase()}'),
+                      Text('Nội dung: [Số điện thoại của bạn]'),
+                    ],
+                  ),
+                ),
+
+              const SizedBox(height: 30),
+
+              // Submit button
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colorScheme.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: _isSubmitting ? null : _submitOrder,
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Icon(Icons.check_circle_outline),
+                  label: Text(
+                    _isSubmitting
+                        ? 'Đang xử lý đặt hàng...'
+                        : 'Xác nhận đặt hàng (${widget.storeService.cartTotal.toStringAsFixed(0)} $currency)',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 30),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

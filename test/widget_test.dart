@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whitelabel_store/config/store_config.dart';
 import 'package:whitelabel_store/main.dart';
+import 'package:whitelabel_store/models/product.dart';
 import 'package:whitelabel_store/screens/admin/admin_dashboard_screen.dart';
+import 'package:whitelabel_store/screens/customer/cart_screen.dart';
+import 'package:whitelabel_store/screens/customer/checkout_screen.dart';
+import 'package:whitelabel_store/screens/customer/product_detail_screen.dart';
 import 'package:whitelabel_store/screens/customer/store_home_screen.dart';
 import 'package:whitelabel_store/services/mock_store_service.dart';
 
@@ -67,5 +71,142 @@ void main() {
     expect(find.text('Sweet Store'), findsOneWidget);
     expect(find.text('Tất cả'), findsOneWidget);
     expect(find.text('Bánh Ngọt & Bánh Mì'), findsOneWidget);
+  });
+
+  testWidgets('ProductDetailScreen allows quantity adjustment and add to cart', (WidgetTester tester) async {
+    final service = MockStoreService();
+    service.clearCart();
+
+    const sampleProduct = Product(
+      id: 'test_p1',
+      name: 'Bánh Kem Dâu',
+      price: 50000,
+      imageUrl: 'https://example.com/image.jpg',
+      description: 'Mô tả bánh dâu thơm ngon',
+      categoryId: 'c_banh',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: StoreConfig.sweetStore.themeData,
+        home: ProductDetailScreen(
+          product: sampleProduct,
+          config: StoreConfig.sweetStore,
+          storeService: service,
+        ),
+      ),
+    );
+
+    expect(find.text('Bánh Kem Dâu'), findsWidgets);
+    expect(find.text('50000 ₫'), findsOneWidget);
+    expect(find.text('Mô tả bánh dâu thơm ngon'), findsOneWidget);
+
+    // Increment quantity
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(find.text('2'), findsOneWidget);
+
+    // Add to cart
+    await tester.tap(find.text('Thêm vào giỏ'));
+    await tester.pump();
+
+    expect(service.cart.length, 1);
+    expect(service.cart.first.quantity, 2);
+    expect(service.cartTotal, 100000);
+  });
+
+  testWidgets('CartScreen displays items, updates quantity and shows empty state', (WidgetTester tester) async {
+    final service = MockStoreService();
+    service.clearCart();
+
+    const sampleProduct = Product(
+      id: 'test_p1',
+      name: 'Bánh Mousse',
+      price: 40000,
+      imageUrl: 'https://example.com/image.jpg',
+      description: 'Ngon',
+      categoryId: 'c_banh',
+    );
+
+    service.addToCart(sampleProduct, quantity: 1);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: StoreConfig.sweetStore.themeData,
+        home: CartScreen(
+          config: StoreConfig.sweetStore,
+          storeService: service,
+        ),
+      ),
+    );
+
+    expect(find.text('Giỏ hàng của bạn'), findsOneWidget);
+    expect(find.text('Bánh Mousse'), findsOneWidget);
+    expect(find.text('40000 ₫'), findsWidgets);
+
+    // Increment quantity in cart
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(service.cart.first.quantity, 2);
+    expect(service.cartTotal, 80000);
+
+    // Remove item from cart
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+
+    expect(service.cart.isEmpty, true);
+    expect(find.text('Giỏ hàng đang trống'), findsOneWidget);
+  });
+
+  testWidgets('CheckoutScreen validates inputs and completes order creation', (WidgetTester tester) async {
+    final service = MockStoreService();
+    service.clearCart();
+
+    const sampleProduct = Product(
+      id: 'test_p1',
+      name: 'Bánh Kem',
+      price: 60000,
+      imageUrl: 'https://example.com/image.jpg',
+      description: 'Ngon',
+      categoryId: 'c_banh',
+    );
+
+    service.addToCart(sampleProduct, quantity: 2);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: StoreConfig.sweetStore.themeData,
+        home: CheckoutScreen(
+          config: StoreConfig.sweetStore,
+          storeService: service,
+        ),
+      ),
+    );
+
+    expect(find.text('Xác nhận & Thanh toán'), findsOneWidget);
+    expect(find.text('120000 ₫'), findsWidgets);
+
+    // Fill form
+    await tester.enterText(find.widgetWithText(TextFormField, 'Họ và tên khách hàng *'), 'Nguyễn Văn Test');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại liên hệ *'), '0901234567');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email nhận hóa đơn điện tử *'), 'test@example.com');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Địa chỉ nhận hàng chi tiết *'), '789 Đường ABC, Q.1');
+
+    // Scroll to submit button and tap
+    final submitButtonFinder = find.textContaining('Xác nhận đặt hàng');
+    await tester.ensureVisible(submitButtonFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(submitButtonFinder);
+    await tester.pumpAndSettle();
+
+    // Verify Success Dialog
+    expect(find.text('Đặt hàng thành công!'), findsOneWidget);
+    expect(find.text('Email nhận hóa đơn: test@example.com'), findsOneWidget);
+
+    // Verify Order is created in service and cart is cleared
+    expect(service.orders.length, greaterThanOrEqualTo(1));
+    expect(service.orders.first.customerName, 'Nguyễn Văn Test');
+    expect(service.orders.first.totalAmount, 120000);
+    expect(service.cart.isEmpty, true);
   });
 }
