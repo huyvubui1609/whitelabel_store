@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>White-Label Store Platform — UI Flows & API Calls</title>
+  <!-- Mermaid.js for dynamic diagrams -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #f59e0b;
+      --primary-hover: #d97706;
+      --accent: #3b82f6;
+      --success: #10b981;
+      --code-bg: #0b1120;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand-title {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    .badge-success {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+      border-color: var(--success);
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 12px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #000;
+      border-color: var(--primary);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Screen Flow Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .step-card {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 18px;
+      position: relative;
+    }
+
+    .step-card:hover {
+      border-color: var(--primary);
+    }
+
+    .step-number {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .step-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+
+    .step-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .step-api {
+      background: var(--code-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #38bdf8;
+      overflow-x: auto;
+    }
+
+    /* Mermaid box */
+    .mermaid-box {
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 20px;
+      overflow-x: auto;
+      text-align: center;
+      border: 1px solid var(--card-border);
+      margin: 16px 0;
+    }
+
+    /* Table styles */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    th {
+      background: rgba(0, 0, 0, 0.2);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #fca5a5;
+    }
+
+    .method-get { color: #34d399; font-weight: bold; }
+    .method-post { color: #60a5fa; font-weight: bold; }
+    .method-put { color: #f59e0b; font-weight: bold; }
+    .method-delete { color: #f87171; font-weight: bold; }
+
+    footer {
+      text-align: center;
+      margin-top: 48px;
+      padding-top: 24px;
+      border-top: 1px solid var(--card-border);
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand-title">
+          <span>🏪</span> White-Label Store Platform
+        </div>
+        <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">
+          Sơ đồ trực quan luồng giao diện người dùng (UI Flows) & Tương tác API/Service (Service Calls)
+        </p>
+      </div>
+      <div>
+        <span class="badge badge-success">✓ MVP 1 Hoàn Tất</span>
+        <span class="badge">Flutter 3.11+ / Dart 3.11+</span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('customer-flow')">🛒 Luồng Khách Hàng (Customer)</button>
+      <button class="tab-btn" onclick="switchTab('admin-flow')">💼 Luồng Quản Trị (Admin Console)</button>
+      <button class="tab-btn" onclick="switchTab('platform-routing')">💻 Phân Phối Nền Tảng (Routing)</button>
+      <button class="tab-btn" onclick="switchTab('api-matrix')">⚡ Ma Trận API & Service</button>
+      <button class="tab-btn" onclick="switchTab('white-label-theme')">🎨 Động Cơ White-Label</button>
+    </div>
+
+    <!-- TAB 1: Customer Flow -->
+    <div id="customer-flow" class="tab-content active">
+      <div class="card">
+        <h2 class="card-title">1. Trình tự Màn hình Khách hàng (Screen Flow)</h2>
+        <p style="color: var(--text-muted); font-size: 14px;">
+          Luồng mua sắm khép kín từ lúc khám phá danh mục đến khi hoàn tất đơn hàng và hiển thị mã xác nhận.
+        </p>
+
+        <div class="stepper">
+          <div class="step-card">
+            <div class="step-number">1</div>
+            <div class="step-title">StoreHomeScreen</div>
+            <div class="step-desc">Xem catalog theo ngành hàng, lọc category động, tìm kiếm sản phẩm và chuyển đổi cấu hình White-Label.</div>
+            <div class="step-api">GET /api/categories<br/>GET /api/products</div>
+          </div>
+
+          <div class="step-card">
+            <div class="step-number">2</div>
+            <div class="step-title">ProductDetailScreen</div>
+            <div class="step-desc">Xem ảnh lớn, mô tả món, tùy chọn số lượng (1-99), bấm "Thêm vào giỏ" hoặc "Mua ngay".</div>
+            <div class="step-api">storeService.addToCart(p, qty)</div>
+          </div>
+
+          <div class="step-card">
+            <div class="step-number">3</div>
+            <div class="step-title">CartScreen</div>
+            <div class="step-desc">Quản lý các món đã chọn, tăng/giảm số lượng (touch target 44px), xóa món, xem tổng tiền.</div>
+            <div class="step-api">updateCartQuantity(id, qty)<br/>cartTotal tự động tính</div>
+          </div>
+
+          <div class="step-card">
+            <div class="step-number">4</div>
+            <div class="step-title">CheckoutScreen</div>
+            <div class="step-desc">Form đặt hàng kiểm tra Regex SĐT (10-11 số), Email RFC, địa chỉ nhận và phương thức COD / Chuyển khoản.</div>
+            <div class="step-api">storeService.createOrder(...)</div>
+          </div>
+
+          <div class="step-card">
+            <div class="step-number">5</div>
+            <div class="step-title">Success Dialog</div>
+            <div class="step-desc">Xác nhận đơn thành công, hiển thị Mã đơn hàng #id, email gửi hóa đơn và nút quay về trang chủ.</div>
+            <div class="step-api">cart.clear() & navigator.popUntil</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">2. Sequence Diagram: Tương tác Khách hàng & Tầng Dịch vụ (API)</h2>
+        <div class="mermaid-box">
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    actor Customer as Khách hàng
+    participant Home as StoreHomeScreen
+    participant Detail as ProductDetailScreen
+    participant Cart as CartScreen
+    participant Checkout as CheckoutScreen
+    participant Service as StoreService
+
+    Customer->>Home: Mở app, duyệt sản phẩm
+    Home->>Service: GET categories & products
+    Service-->>Home: List[Category], List[Product]
+    
+    Customer->>Home: Chọn 1 sản phẩm
+    Home->>Detail: Mở ProductDetailScreen
+    Customer->>Detail: Chọn số lượng (qty = 2) & bấm "Thêm vào giỏ"
+    Detail->>Service: addToCart(product, quantity: 2)
+    Service-->>Detail: Giỏ hàng được cập nhật
+    Detail-->>Customer: SnackBar("Đã thêm vào giỏ hàng")
+
+    Customer->>Cart: Bấm icon giỏ hàng trên AppBar
+    Cart->>Service: GET cart & cartTotal
+    Service-->>Cart: List[CartItem], totalAmount
+    Customer->>Cart: Bấm (+) hoặc xóa bớt món
+    Cart->>Service: updateCartQuantity(productId, newQty)
+    Service-->>Cart: Cập nhật giỏ & tính lại cartTotal
+
+    Customer->>Cart: Bấm "Tiến hành đặt hàng"
+    Cart->>Checkout: Mở CheckoutScreen
+    Customer->>Checkout: Điền Họ tên, SĐT, Email, Địa chỉ & bấm Đặt hàng
+    Checkout->>Checkout: Validate form fields (Regex)
+    
+    Checkout->>Service: createOrder(name, phone, email, address)
+    Note over Service: 1. Tạo Order mới (id: timestamp)<br/>2. Sao chép items từ cart<br/>3. Xóa sạch giỏ hàng (cart.clear())<br/>4. Lưu đơn vào danh sách orders
+    Service-->>Checkout: Trả về Order instance
+    Checkout-->>Customer: Hiển thị Order Success Dialog (#id)
+          </pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Admin Flow -->
+    <div id="admin-flow" class="tab-content">
+      <div class="card">
+        <h2 class="card-title">Bảng Điều Khiển Quản Trị (Admin Console Tabs)</h2>
+        <div class="stepper">
+          <div class="step-card">
+            <div class="step-number">1</div>
+            <div class="step-title">Tab 1: Tổng quan (Overview)</div>
+            <div class="step-desc">Thẻ thống kê tổng số sản phẩm, tổng đơn hàng, doanh thu tích lũy và thông số White-Label active.</div>
+            <div class="step-api">storeService.products.length<br/>storeService.orders.length</div>
+          </div>
+          <div class="step-card">
+            <div class="step-number">2</div>
+            <div class="step-title">Tab 2: Kho Hàng (Catalog)</div>
+            <div class="step-desc">Danh sách sản phẩm dạng bảng/card, dialog thêm sản phẩm mới (Tên, Giá, Ảnh, Danh mục) và nút xóa.</div>
+            <div class="step-api">addProduct(...)<br/>deleteProduct(id)</div>
+          </div>
+          <div class="step-card">
+            <div class="step-number">3</div>
+            <div class="step-title">Tab 3: Đơn Hàng (Orders)</div>
+            <div class="step-desc">Danh sách đơn hàng mới nhất, popup drill-down xem từng món khách mua và dropdown chuyển trạng thái đơn.</div>
+            <div class="step-api">updateOrderStatus(id, status)<br/>Pending ➔ Confirmed ➔ Shipping ➔ Done</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Sequence Diagram: Luồng Quản Lý Sản Phẩm & Đơn Hàng</h2>
+        <div class="mermaid-box">
+          <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    actor Admin as Quản trị viên
+    participant Screen as AdminDashboardScreen
+    participant Service as StoreService
+
+    Admin->>Screen: Mở Tab Quản lý sản phẩm
+    Screen->>Service: GET products
+    Service-->>Screen: Danh sách sản phẩm hiện tại
+    
+    Admin->>Screen: Bấm "Thêm sản phẩm" & điền form
+    Screen->>Service: addProduct(name, price, imageUrl, desc, categoryId)
+    Service-->>Screen: Thêm món vào catalog
+    Screen-->>Admin: Bảng sản phẩm tự động refresh
+
+    Admin->>Screen: Mở Tab Đơn hàng
+    Screen->>Service: GET orders
+    Service-->>Screen: List[Order] (mới nhất xếp trước)
+    Admin->>Screen: Bấm vào 1 đơn hàng để xem chi tiết
+    Screen-->>Admin: Mở Modal hiển thị chi tiết các món khách đã đặt
+    
+    Admin->>Screen: Chọn chuyển trạng thái "Đã xác nhận"
+    Screen->>Service: updateOrderStatus(orderId, OrderStatus.confirmed)
+    Service-->>Screen: Đơn hàng cập nhật thành công
+    Screen-->>Admin: Badge trạng thái đổi màu xanh
+          </pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Platform Routing -->
+    <div id="platform-routing" class="tab-content">
+      <div class="card">
+        <h2 class="card-title">Phân Phối Nền Tảng Thông Minh (Capability Routing)</h2>
+        <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 16px;">
+          Một codebase duy nhất tự động phân luồng dựa trên tiêu chuẩn Flutter Standard Library (không cần cài thêm thư viện rườm rà).
+        </p>
+
+        <div class="mermaid-box">
+          <pre class="mermaid">
+flowchart TD
+    Start([Khởi động main.dart]) --> PlatformCheck{isDesktopAdmin?}
+    
+    PlatformCheck -- "Windows / macOS / Linux" --> DesktopPath["Khởi động AdminDashboardScreen<br/>(Dành riêng cho Merchant vận hành)"]
+    PlatformCheck -- "Android / iOS / Web" --> MobilePath["Khởi động StoreHomeScreen<br/>(Storefront mua sắm cho Khách)"]
+    
+    MobilePath -. "Nút Admin trên AppBar" .-> AdminGateway["Chuyển sang Admin Console"]
+    DesktopPath -. "Nút 'Xem giao diện khách'" .-> CustomerGateway["Xem thử Storefront"]
+
+    style DesktopPath fill:#0284c7,color:#fff
+    style MobilePath fill:#7c3aed,color:#fff
+    style AdminGateway fill:#0f766e,color:#fff
+          </pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: API Matrix -->
+    <div id="api-matrix" class="tab-content">
+      <div class="card">
+        <h2 class="card-title">Hợp Đồng API & Dịch Vụ (StoreService Contract)</h2>
+        <p style="color: var(--text-muted); font-size: 14px;">
+          Bảng đối chiếu giữa phương thức Dart của <code>StoreService</code> và REST API Endpoint tương đương khi kết nối backend thực tế.
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Phương thức Dart</th>
+              <th>REST API Endpoint</th>
+              <th>Tham số (Payload)</th>
+              <th>Mục đích nghiệp vụ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>categories</code></td>
+              <td><span class="method-get">GET</span> <code>/api/categories</code></td>
+              <td>—</td>
+              <td>Lấy danh mục theo thương hiệu hiện tại</td>
+            </tr>
+            <tr>
+              <td><code>products</code></td>
+              <td><span class="method-get">GET</span> <code>/api/products</code></td>
+              <td><code>categoryId?</code></td>
+              <td>Lấy danh sách sản phẩm (có lọc theo danh mục)</td>
+            </tr>
+            <tr>
+              <td><code>cart</code> / <code>cartTotal</code></td>
+              <td><span class="method-get">GET</span> <code>/api/cart</code></td>
+              <td>—</td>
+              <td>Lấy danh sách món trong giỏ & tổng tiền</td>
+            </tr>
+            <tr>
+              <td><code>addToCart()</code></td>
+              <td><span class="method-post">POST</span> <code>/api/cart/items</code></td>
+              <td><code>product, quantity</code></td>
+              <td>Thêm món vào giỏ hàng</td>
+            </tr>
+            <tr>
+              <td><code>updateCartQuantity()</code></td>
+              <td><span class="method-put">PUT</span> <code>/api/cart/items/:id</code></td>
+              <td><code>productId, quantity</code></td>
+              <td>Cập nhật số lượng hoặc xóa nếu về 0</td>
+            </tr>
+            <tr>
+              <td><code>createOrder()</code></td>
+              <td><span class="method-post">POST</span> <code>/api/orders</code></td>
+              <td><code>name, phone, email, address</code></td>
+              <td>Chuyển giỏ hàng thành đơn hàng & xóa giỏ</td>
+            </tr>
+            <tr>
+              <td><code>orders</code></td>
+              <td><span class="method-get">GET</span> <code>/api/orders</code></td>
+              <td>—</td>
+              <td>Lấy danh sách tất cả đơn hàng cho Admin</td>
+            </tr>
+            <tr>
+              <td><code>updateOrderStatus()</code></td>
+              <td><span class="method-put">PATCH</span> <code>/api/orders/:id/status</code></td>
+              <td><code>orderId, status</code></td>
+              <td>Đổi trạng thái đơn (Pending ➔ Done)</td>
+            </tr>
+            <tr>
+              <td><code>addProduct()</code></td>
+              <td><span class="method-post">POST</span> <code>/api/products</code></td>
+              <td><code>name, price, imageUrl, desc, catId</code></td>
+              <td>Thêm sản phẩm mới vào kho hàng</td>
+            </tr>
+            <tr>
+              <td><code>deleteProduct()</code></td>
+              <td><span class="method-delete">DELETE</span> <code>/api/products/:id</code></td>
+              <td><code>productId</code></td>
+              <td>Xóa sản phẩm khỏi danh mục</td>
+            </tr>
+            <tr>
+              <td><code>loadSampleData()</code></td>
+              <td><span class="method-post">POST</span> <code>/api/store/switch</code></td>
+              <td><code>StoreType</code></td>
+              <td>Đổi toàn bộ catalog sang thương hiệu mẫu khác</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 5: White-Label Theme -->
+    <div id="white-label-theme" class="tab-content">
+      <div class="card">
+        <h2 class="card-title">Cấu Trúc Đổi Thương Hiệu Động (White-Label Engine)</h2>
+        <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 16px;">
+          Khi chuyển đổi thương hiệu, <code>StoreConfig.active</code> tự động tính toán lại bảng màu và thông số nhận diện:
+        </p>
+
+        <div class="mermaid-box">
+          <pre class="mermaid">
+flowchart LR
+    Switcher[Store Switcher Menu] --> SelectType{Chọn thương hiệu mẫu}
+    
+    SelectType -- "Tiệm Bánh Ngọt" --> Sweet[Sweet Store<br/>Màu: Amber / Vàng cam<br/>Tiền tệ: ₫]
+    SelectType -- "Quán Cà Phê" --> Aura[Aura Coffee & Tea<br/>Màu: Brown / Cà phê<br/>Tiền tệ: ₫]
+    SelectType -- "Shop Thời Trang" --> Urban[Urban Style<br/>Màu: Deep Indigo<br/>Tiền tệ: $]
+    
+    Sweet --> ApplyTheme[Cập nhật StoreConfig.active & themeData]
+    Aura --> ApplyTheme
+    Urban --> ApplyTheme
+    
+    ApplyTheme --> ReloadCatalog[loadSampleData & refresh UI toàn diện]
+
+    style Sweet fill:#d97706,color:#fff
+    style Aura fill:#78350f,color:#fff
+    style Urban fill:#312e81,color:#fff
+    style ApplyTheme fill:#059669,color:#fff
+          </pre>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      White-Label Store Platform • Phát triển bởi Vũ Bùi (huyvubui1609) • Giấy phép PolyForm Noncommercial 1.0.0
+    </footer>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      securityLevel: 'loose',
+      fontFamily: 'inherit'
+    });
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      
+      const targetTab = document.getElementById(tabId);
+      if (targetTab) {
+        targetTab.classList.add('active');
+      }
+
+      event.currentTarget.classList.add('active');
+    }
+  </script>
+</body>
+</html>

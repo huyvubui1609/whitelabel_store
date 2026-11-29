@@ -42,6 +42,7 @@ flutter run -d windows    # Hoặc -d macos, -d chrome, -d android
 
 ## 📚 Tài liệu kỹ thuật (Documentation)
 
+- [Trực quan hóa UI Flows & API Calls (Interactive HTML)](docs/flows/ui_flows_and_api.html)
 - [Nghiên cứu Kiến trúc Mở rộng (Scale Architecture)](docs/architecture/WHITE_LABEL_ARCHITECTURE_RESEARCH.md)
 - [Đặc tả Yêu cầu MVP 1 (MVP1 Requirements)](docs/requirement/MVP1_REQUIREMENTS.md)
 - [Quy chuẩn AI Agent & Checklist Chất lượng (AGENTS.md)](AGENTS.md)
