@@ -446,17 +446,18 @@ sequenceDiagram
         <div class="mermaid-box">
           <pre class="mermaid">
 flowchart TD
-    Start([Khởi động main.dart]) --> PlatformCheck{isDesktopAdmin?}
+    Start["Khởi động main.dart"] --> PlatformCheck{"isDesktopAdmin?"}
     
-    PlatformCheck -- "Windows / macOS / Linux" --> DesktopPath["Khởi động AdminDashboardScreen<br/>(Dành riêng cho Merchant vận hành)"]
-    PlatformCheck -- "Android / iOS / Web" --> MobilePath["Khởi động StoreHomeScreen<br/>(Storefront mua sắm cho Khách)"]
+    PlatformCheck -->|Windows / macOS / Linux| DesktopPath["Khởi động AdminDashboardScreen<br/>(Dành riêng cho Merchant vận hành)"]
+    PlatformCheck -->|Android / iOS / Web| MobilePath["Khởi động StoreHomeScreen<br/>(Storefront mua sắm cho Khách)"]
     
-    MobilePath -. "Nút Admin trên AppBar" .-> AdminGateway["Chuyển sang Admin Console"]
-    DesktopPath -. "Nút 'Xem giao diện khách'" .-> CustomerGateway["Xem thử Storefront"]
+    MobilePath -.->|Nút Admin trên AppBar| AdminGateway["Chuyển sang Admin Console"]
+    DesktopPath -.->|Nút Chuyển Giao Diện| CustomerGateway["Xem thử Storefront"]
 
-    style DesktopPath fill:#0284c7,color:#fff
-    style MobilePath fill:#7c3aed,color:#fff
-    style AdminGateway fill:#0f766e,color:#fff
+    style DesktopPath fill:#0284c7,stroke:#38bdf8,stroke-width:2px,color:#fff
+    style MobilePath fill:#7c3aed,stroke:#c084fc,stroke-width:2px,color:#fff
+    style AdminGateway fill:#0f766e,stroke:#2dd4bf,stroke-width:2px,color:#fff
+    style CustomerGateway fill:#b45309,stroke:#fbbf24,stroke-width:2px,color:#fff
           </pre>
         </div>
       </div>
@@ -562,22 +563,23 @@ flowchart TD
         <div class="mermaid-box">
           <pre class="mermaid">
 flowchart LR
-    Switcher[Store Switcher Menu] --> SelectType{Chọn thương hiệu mẫu}
+    Switcher["Store Switcher Menu"] --> SelectType{"Chọn thương hiệu mẫu"}
     
-    SelectType -- "Tiệm Bánh Ngọt" --> Sweet[Sweet Store<br/>Màu: Amber / Vàng cam<br/>Tiền tệ: ₫]
-    SelectType -- "Quán Cà Phê" --> Aura[Aura Coffee & Tea<br/>Màu: Brown / Cà phê<br/>Tiền tệ: ₫]
-    SelectType -- "Shop Thời Trang" --> Urban[Urban Style<br/>Màu: Deep Indigo<br/>Tiền tệ: $]
+    SelectType -->|Tiệm Bánh Ngọt| Sweet["Sweet Store<br/>Màu: Amber / Vàng cam<br/>Tiền tệ: ₫ (VND)"]
+    SelectType -->|Quán Cà Phê| Aura["Aura Coffee & Tea<br/>Màu: Brown / Cà phê<br/>Tiền tệ: ₫ (VND)"]
+    SelectType -->|Shop Thời Trang| Urban["Urban Style<br/>Màu: Deep Indigo<br/>Tiền tệ: $ (USD)"]
     
-    Sweet --> ApplyTheme[Cập nhật StoreConfig.active & themeData]
+    Sweet --> ApplyTheme["Cập nhật StoreConfig.active & themeData"]
     Aura --> ApplyTheme
     Urban --> ApplyTheme
     
-    ApplyTheme --> ReloadCatalog[loadSampleData & refresh UI toàn diện]
+    ApplyTheme --> ReloadCatalog["loadSampleData & refresh UI toàn diện"]
 
-    style Sweet fill:#d97706,color:#fff
-    style Aura fill:#78350f,color:#fff
-    style Urban fill:#312e81,color:#fff
-    style ApplyTheme fill:#059669,color:#fff
+    style Sweet fill:#d97706,stroke:#f59e0b,stroke-width:2px,color:#fff
+    style Aura fill:#78350f,stroke:#b45309,stroke-width:2px,color:#fff
+    style Urban fill:#312e81,stroke:#6366f1,stroke-width:2px,color:#fff
+    style ApplyTheme fill:#059669,stroke:#10b981,stroke-width:2px,color:#fff
+    style ReloadCatalog fill:#0284c7,stroke:#38bdf8,stroke-width:2px,color:#fff
           </pre>
         </div>
       </div>
@@ -590,23 +592,43 @@ flowchart LR
 
   <script>
     mermaid.initialize({
-      startOnLoad: true,
+      startOnLoad: false,
       theme: 'dark',
       securityLevel: 'loose',
       fontFamily: 'inherit'
     });
 
-    function switchTab(tabId) {
+    async function renderMermaidInElement(el) {
+      if (!el) return;
+      const mermaidNodes = el.querySelectorAll('.mermaid:not([data-processed="true"])');
+      if (mermaidNodes.length > 0) {
+        try {
+          await mermaid.run({ nodes: Array.from(mermaidNodes) });
+        } catch (err) {
+          console.error("Mermaid render error:", err);
+        }
+      }
+    }
+
+    async function switchTab(tabId) {
       document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
       
       const targetTab = document.getElementById(tabId);
       if (targetTab) {
         targetTab.classList.add('active');
+        await renderMermaidInElement(targetTab);
       }
 
-      event.currentTarget.classList.add('active');
+      if (window.event && window.event.currentTarget) {
+        window.event.currentTarget.classList.add('active');
+      }
     }
+
+    // Khởi tạo tab đầu tiên khi trang đã tải xong
+    document.addEventListener('DOMContentLoaded', () => {
+      renderMermaidInElement(document.getElementById('customer-flow'));
+    });
   </script>
 </body>
 </html>
