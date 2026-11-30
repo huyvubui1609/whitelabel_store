@@ -1,0 +1,31 @@
+import 'package:drift/drift.dart';
+import '../app_database.dart';
+import '../tables/orders_table.dart';
+import '../tables/order_items_table.dart';
+
+part 'order_dao.g.dart';
+
+@DriftAccessor(tables: [OrdersTable, OrderItemsTable])
+class OrderDao extends DatabaseAccessor<AppDatabase> with _$OrderDaoMixin {
+  OrderDao(super.db);
+
+  Future<List<OrdersTableData>> getAllOrders() =>
+      (select(ordersTable)
+            ..orderBy([(o) => OrderingTerm.desc(o.createdAt)]))
+          .get();
+
+  Future<List<OrderItemsTableData>> getOrderItems(String orderId) =>
+      (select(orderItemsTable)
+            ..where((i) => i.orderId.equals(orderId)))
+          .get();
+
+  Future<void> insertOrder(OrdersTableCompanion order) =>
+      into(ordersTable).insert(order);
+
+  Future<void> insertOrderItem(OrderItemsTableCompanion item) =>
+      into(orderItemsTable).insert(item);
+
+  Future<void> updateOrderStatus(String orderId, String status) =>
+      (update(ordersTable)..where((o) => o.id.equals(orderId)))
+          .write(OrdersTableCompanion(status: Value(status)));
+}
