@@ -10,6 +10,7 @@ class ProductDao extends DatabaseAccessor<AppDatabase> with _$ProductDaoMixin {
   ProductDao(super.db);
 
   Future<List<ProductsTableData>> getProducts({
+    String? storeId,
     String? categoryId,
     String? query,
   }) {
@@ -17,6 +18,7 @@ class ProductDao extends DatabaseAccessor<AppDatabase> with _$ProductDaoMixin {
     stmt = stmt
       ..where((p) {
         Expression<bool> filter = const Constant(true);
+        if (storeId != null) filter = filter & p.storeId.equals(storeId);
         if (categoryId != null) filter = filter & p.categoryId.equals(categoryId);
         if (query != null && query.isNotEmpty) {
           filter = filter &
@@ -27,8 +29,13 @@ class ProductDao extends DatabaseAccessor<AppDatabase> with _$ProductDaoMixin {
     return stmt.get();
   }
 
-  Future<List<CategoriesTableData>> getCategories() =>
-      select(categoriesTable).get();
+  Future<List<CategoriesTableData>> getCategories({String? storeId}) {
+    final stmt = select(categoriesTable);
+    if (storeId != null) {
+      stmt.where((c) => c.storeId.equals(storeId));
+    }
+    return stmt.get();
+  }
 
   Future<void> upsertProduct(ProductsTableCompanion product) =>
       into(productsTable).insertOnConflictUpdate(product);
@@ -39,10 +46,13 @@ class ProductDao extends DatabaseAccessor<AppDatabase> with _$ProductDaoMixin {
   Future<int> deleteProduct(String id) =>
       (delete(productsTable)..where((p) => p.id.equals(id))).go();
 
-  Future<bool> hasProducts() async {
-    final count = await (selectOnly(productsTable)
-          ..addColumns([productsTable.id.count()]))
-        .getSingle();
+  Future<bool> hasProducts({String? storeId}) async {
+    final stmt = selectOnly(productsTable)
+      ..addColumns([productsTable.id.count()]);
+    if (storeId != null) {
+      stmt.where(productsTable.storeId.equals(storeId));
+    }
+    final count = await stmt.getSingle();
     return (count.read(productsTable.id.count()) ?? 0) > 0;
   }
 

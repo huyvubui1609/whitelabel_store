@@ -1,11 +1,14 @@
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whitelabel_store/config/store_config.dart';
+import 'package:whitelabel_store/database/app_database.dart';
 import 'package:whitelabel_store/models/order.dart';
 import 'package:whitelabel_store/providers/cart_provider.dart';
 import 'package:whitelabel_store/providers/catalog_provider.dart';
 import 'package:whitelabel_store/providers/order_provider.dart';
 import 'package:whitelabel_store/providers/store_config_provider.dart';
+import 'package:whitelabel_store/services/drift_store_service.dart';
 import 'package:whitelabel_store/services/mock_store_service.dart';
 
 void main() {
@@ -87,6 +90,47 @@ void main() {
       final searched = container.read(productsProvider(query: 'croissant'));
       expect(searched.length, 1);
       expect(searched.first.name, contains('Croissant'));
+    });
+  });
+
+  group('ActiveStoreConfig.switchStore with DriftStoreService', () {
+    test('loads new store categories and products when switching preset',
+        () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final driftService = DriftStoreService(db);
+      await driftService.ensureInitialized(StoreType.bakery);
+
+      final driftContainer = ProviderContainer(
+        overrides: [storeServiceProvider.overrideWithValue(driftService)],
+      );
+      addTearDown(() async {
+        driftContainer.dispose();
+        await db.close();
+      });
+
+      expect(
+        driftContainer.read(productsProvider()).any((p) => p.id == 'p1'),
+        isTrue,
+      );
+
+      await driftContainer
+          .read(activeStoreConfigProvider.notifier)
+          .switchStore(StoreConfig.coffeeShop);
+
+      expect(
+        driftContainer.read(activeStoreConfigProvider),
+        StoreConfig.coffeeShop,
+      );
+      expect(
+        driftContainer
+            .read(categoriesProvider)
+            .any((c) => c.name.contains('Cà Phê')),
+        isTrue,
+      );
+      expect(
+        driftContainer.read(productsProvider()).any((p) => p.id == 'cf1'),
+        isTrue,
+      );
     });
   });
 }

@@ -27,14 +27,18 @@ class ActiveStoreConfig extends _$ActiveStoreConfig {
   @override
   StoreConfig build() => StoreConfig.sweetStore;
 
-  void switchStore(StoreConfig config) {
+  Future<void> switchStore(StoreConfig config) async {
     final service = ref.read(storeServiceProvider);
-    service.loadSampleDataFor(config.storeType);
-    // Invalidate catalog, cart, and orders when store switches
+    if (service is DriftStoreService) {
+      await service.ensureInitialized(config.storeType);
+    } else {
+      service.loadSampleDataFor(config.storeType);
+    }
+    state = config;
+    // Invalidate catalog, cart, and orders after store data is loaded
     ref.invalidate(categoriesProvider);
     ref.invalidate(productsProvider);
     ref.invalidate(cartNotifierProvider);
     ref.invalidate(ordersNotifierProvider);
-    state = config;
   }
 }

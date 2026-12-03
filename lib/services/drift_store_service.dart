@@ -9,9 +9,9 @@ import 'store_service.dart';
 // shortcut: in-device only, no cross-device sync; upgrade when Supabase backend is added in MVP 3.
 class DriftStoreService implements StoreService {
   final AppDatabase _db;
-  final void Function()? onLoaded;
+  StoreType _activeStoreType = StoreType.bakery;
 
-  DriftStoreService(this._db, {this.onLoaded});
+  DriftStoreService(this._db);
 
   // --- Synchronous state (cached from DB, populated via loadSampleDataFor) ---
   List<Category> _categories = [];
@@ -39,7 +39,7 @@ class DriftStoreService implements StoreService {
   Future<void> _writeQueue = Future.value();
 
   void _enqueue(Future<void> Function() op) {
-    _writeQueue = _writeQueue.then((_) => op());
+    _writeQueue = _writeQueue.then((_) => op(), onError: (_) => op());
   }
 
   /// Waits for all queued DB writes to finish.
@@ -51,22 +51,24 @@ class DriftStoreService implements StoreService {
     ensureInitialized(storeType);
   }
 
-  /// Awaits DB seeding (if empty) and loads categories, products, cart, and orders.
+  /// Awaits DB seeding (if empty for [storeType]) and loads catalog, cart, and orders.
   Future<void> ensureInitialized(StoreType storeType) async {
+    _activeStoreType = storeType;
     await _writeQueue;
-    final hasProducts = await _db.productDao.hasProducts();
+    final hasProducts =
+        await _db.productDao.hasProducts(storeId: storeType.name);
     if (!hasProducts) {
       await _insertSampleData(storeType);
     }
     await _loadFromDb();
-    onLoaded?.call();
   }
 
   Future<void> _loadFromDb() async {
-    final rows = await _db.productDao.getProducts();
+    final storeId = _activeStoreType.name;
+    final rows = await _db.productDao.getProducts(storeId: storeId);
     _products = rows.map(_rowToProduct).toList();
 
-    final catRows = await _db.productDao.getCategories();
+    final catRows = await _db.productDao.getCategories(storeId: storeId);
     _categories = catRows.map(_rowToCategory).toList();
 
     final orderRows = await _db.orderDao.getAllOrders();
@@ -161,8 +163,7 @@ class DriftStoreService implements StoreService {
     String? customerEmail,
     required String deliveryAddress,
   }) {
-    final orderId =
-        'ORD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+    final orderId = 'ORD-${DateTime.now().microsecondsSinceEpoch}';
     final total = cartTotal;
     final now = DateTime.now();
     final itemsSnapshot = List<CartItem>.from(_cartCache);
@@ -281,6 +282,7 @@ class DriftStoreService implements StoreService {
   ProductsTableCompanion _productToCompanion(Product p) =>
       ProductsTableCompanion(
         id: Value(p.id),
+        storeId: Value(_activeStoreType.name),
         name: Value(p.name),
         price: Value(p.price),
         imageUrl: Value(p.imageUrl),
@@ -305,6 +307,7 @@ class DriftStoreService implements StoreService {
   }
 
   Future<void> _seedBakery() async {
+    final storeId = Value(StoreType.bakery.name);
     for (final cat in [
       ('c_banh', 'Bánh Ngọt & Bánh Mì', 'cake'),
       ('c_keo', 'Kẹo & Mứt Trái Cây', 'icecream'),
@@ -312,6 +315,7 @@ class DriftStoreService implements StoreService {
     ]) {
       await _db.productDao.upsertCategory(CategoriesTableCompanion(
         id: Value(cat.$1),
+        storeId: storeId,
         name: Value(cat.$2),
         iconName: Value(cat.$3),
       ));
@@ -344,6 +348,7 @@ class DriftStoreService implements StoreService {
     ]) {
       await _db.productDao.upsertProduct(ProductsTableCompanion(
         id: Value(p.$1),
+        storeId: storeId,
         name: Value(p.$2),
         price: Value(p.$3),
         imageUrl: Value(p.$4),
@@ -354,6 +359,7 @@ class DriftStoreService implements StoreService {
   }
 
   Future<void> _seedCoffee() async {
+    final storeId = Value(StoreType.coffee.name);
     for (final cat in [
       ('c_cafe', 'Cà Phê Pha Máy & Phin', 'coffee'),
       ('c_tra', 'Trà Trái Cây Tươi', 'local_drink'),
@@ -361,6 +367,7 @@ class DriftStoreService implements StoreService {
     ]) {
       await _db.productDao.upsertCategory(CategoriesTableCompanion(
         id: Value(cat.$1),
+        storeId: storeId,
         name: Value(cat.$2),
         iconName: Value(cat.$3),
       ));
@@ -385,6 +392,7 @@ class DriftStoreService implements StoreService {
     ]) {
       await _db.productDao.upsertProduct(ProductsTableCompanion(
         id: Value(p.$1),
+        storeId: storeId,
         name: Value(p.$2),
         price: Value(p.$3),
         imageUrl: Value(p.$4),
@@ -395,6 +403,7 @@ class DriftStoreService implements StoreService {
   }
 
   Future<void> _seedFashion() async {
+    final storeId = Value(StoreType.fashion.name);
     for (final cat in [
       ('c_ao', 'Áo Sơ Mi & Áo Thun', 'checkroom'),
       ('c_quan', 'Quần Tây & Jeans', 'dry_cleaning'),
@@ -402,12 +411,14 @@ class DriftStoreService implements StoreService {
     ]) {
       await _db.productDao.upsertCategory(CategoriesTableCompanion(
         id: Value(cat.$1),
+        storeId: storeId,
         name: Value(cat.$2),
         iconName: Value(cat.$3),
       ));
     }
     await _db.productDao.upsertProduct(ProductsTableCompanion(
       id: const Value('f1'),
+      storeId: storeId,
       name: const Value('Áo Sơ Mi Linen Form Rộng'),
       price: const Value(350000.0),
       imageUrl: const Value(
