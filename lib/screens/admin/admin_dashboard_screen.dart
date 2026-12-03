@@ -1,36 +1,33 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/store_config.dart';
 import '../../models/order.dart';
 import '../../models/product.dart';
-import '../../services/store_service.dart';
+import '../../providers/catalog_provider.dart';
+import '../../providers/order_provider.dart';
+import '../../providers/store_config_provider.dart';
 
-class AdminDashboardScreen extends StatefulWidget {
-  final StoreConfig config;
-  final StoreService storeService;
-  final ValueChanged<StoreConfig> onSwitchStore;
-
-  const AdminDashboardScreen({
-    super.key,
-    required this.config,
-    required this.storeService,
-    required this.onSwitchStore,
-  });
+class AdminDashboardScreen extends ConsumerStatefulWidget {
+  const AdminDashboardScreen({super.key});
 
   @override
-  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+  ConsumerState<AdminDashboardScreen> createState() =>
+      _AdminDashboardScreenState();
 }
 
-class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   int _selectedTabIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final config = ref.watch(activeStoreConfigProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.config.storeName} — Admin Console'),
+        title: Text('${config.storeName} — Admin Console'),
         actions: [
           Container(
             margin: const EdgeInsets.symmetric(vertical: 12),
@@ -52,19 +49,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           PopupMenuButton<StoreConfig>(
             icon: const Icon(Icons.store),
             tooltip: 'Chọn cấu hình White-Label',
-            onSelected: (config) {
-              widget.onSwitchStore(config);
+            onSelected: (selected) {
+              ref
+                  .read(activeStoreConfigProvider.notifier)
+                  .switchStore(selected);
             },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
+            itemBuilder: (context) => const [
+              PopupMenuItem(
                 value: StoreConfig.sweetStore,
                 child: Text('Tiệm Bánh Kẹo (Sweet Store)'),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: StoreConfig.coffeeShop,
                 child: Text('Quán Cà Phê (Aura Coffee)'),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: StoreConfig.fashionStore,
                 child: Text('Shop Thời Trang (Urban Style)'),
               ),
@@ -108,9 +107,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: IndexedStack(
               index: _selectedTabIndex,
               children: [
-                _buildOverviewTab(),
-                _buildProductManagementTab(),
-                _buildOrderManagementTab(),
+                _buildOverviewTab(config),
+                _buildProductManagementTab(config),
+                _buildOrderManagementTab(config),
               ],
             ),
           ),
@@ -120,9 +119,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // TAB 1: OVERVIEW & STATS
-  Widget _buildOverviewTab() {
-    final products = widget.storeService.products;
-    final orders = widget.storeService.orders;
+  Widget _buildOverviewTab(StoreConfig config) {
+    final products = ref.watch(productsProvider());
+    final orders = ref.watch(ordersNotifierProvider);
     final totalRevenue = orders.fold(0.0, (sum, o) => sum + o.totalAmount);
 
     return SingleChildScrollView(
@@ -132,7 +131,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           Text(
             'Bảng Quản Trị Cửa Hàng',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context)
+                .textTheme
+                .headlineMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           Text(
             'Quản trị tập trung danh mục, sản phẩm, và đơn hàng trên môi trường Desktop.',
@@ -159,13 +161,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               _buildStatCard(
                 title: 'Doanh thu mẫu',
-                value: '${totalRevenue.toStringAsFixed(0)} ${widget.config.currencySymbol}',
+                value:
+                    '${totalRevenue.toStringAsFixed(0)} ${config.currencySymbol}',
                 icon: Icons.monetization_on,
                 color: Colors.green,
               ),
               _buildStatCard(
                 title: 'Loại cửa hàng',
-                value: widget.config.storeType.name.toUpperCase(),
+                value: config.storeType.name.toUpperCase(),
                 icon: Icons.storefront,
                 color: Colors.purple,
               ),
@@ -187,17 +190,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       Expanded(
                         child: Text(
                           'Thông Tin Cấu Hình White-Label Hiện Tại',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
                   ),
                   const Divider(height: 24),
-                  _buildConfigRow('Tên thương hiệu:', widget.config.storeName),
-                  _buildConfigRow('Khẩu hiệu (Slogan):', widget.config.slogan),
-                  _buildConfigRow('Hotline CSKH:', widget.config.hotline),
-                  _buildConfigRow('Đơn vị tiền tệ:', widget.config.currencySymbol),
-                  _buildConfigRow('Mã màu nhận diện:', '#${widget.config.primaryColorHex}'),
+                  _buildConfigRow('Tên thương hiệu:', config.storeName),
+                  _buildConfigRow('Khẩu hiệu (Slogan):', config.slogan),
+                  _buildConfigRow('Hotline CSKH:', config.hotline),
+                  _buildConfigRow('Đơn vị tiền tệ:', config.currencySymbol),
+                  _buildConfigRow(
+                      'Mã màu nhận diện:', '#${config.primaryColorHex}'),
                 ],
               ),
             ),
@@ -234,9 +241,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                    Text(title,
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade600)),
                     const SizedBox(height: 4),
-                    Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Text(value,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -254,10 +265,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           SizedBox(
             width: 180,
-            child: Text(label, style: TextStyle(color: Colors.grey.shade700, fontWeight: FontWeight.w500)),
+            child: Text(label,
+                style: TextStyle(
+                    color: Colors.grey.shade700, fontWeight: FontWeight.w500)),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(value,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
       ),
@@ -265,8 +279,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // TAB 2: PRODUCT MANAGEMENT (CRUD)
-  Widget _buildProductManagementTab() {
-    final products = widget.storeService.products;
+  Widget _buildProductManagementTab(StoreConfig config) {
+    final products = ref.watch(productsProvider());
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.all(24),
@@ -279,11 +294,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Expanded(
                 child: Text(
                   'Danh Sách Sản Phẩm (${products.length})',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
               ElevatedButton.icon(
-                onPressed: _showAddProductDialog,
+                onPressed: () => _showAddProductDialog(config),
                 icon: const Icon(Icons.add),
                 label: const Text('Thêm Sản Phẩm Mới'),
               ),
@@ -296,34 +314,56 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 : Card(
                     child: ListView.separated(
                       itemCount: products.length,
-                      separatorBuilder: (context, index) => const Divider(height: 1),
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
                       itemBuilder: (context, index) {
                         final product = products[index];
                         return ListTile(
                           leading: ClipRRect(
                             borderRadius: BorderRadius.circular(6),
-                            child: Image.network(
-                              product.imageUrl,
+                            child: CachedNetworkImage(
+                              imageUrl: product.imageUrl,
                               width: 48,
                               height: 48,
                               fit: BoxFit.cover,
-                              errorBuilder: (ctx, err, stack) =>
-                                  Container(width: 48, height: 48, color: Colors.grey.shade300, child: const Icon(Icons.image)),
+                              placeholder: (ctx, url) => const SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  ),
+                                ),
+                              ),
+                              errorWidget: (ctx, url, err) => Container(
+                                width: 48,
+                                height: 48,
+                                color: colorScheme.surfaceContainerHighest,
+                                child: const Icon(Icons.broken_image),
+                              ),
                             ),
                           ),
-                          title: Text(product.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          title: Text(product.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text(
-                            '${product.price.toStringAsFixed(0)} ${widget.config.currencySymbol} • Danh mục: ${product.categoryId}',
+                            '${product.price.toStringAsFixed(0)} ${config.currencySymbol} • Danh mục: ${product.categoryId}',
                           ),
                           trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            icon: const Icon(Icons.delete_outline,
+                                color: Colors.red),
                             tooltip: 'Xóa sản phẩm',
                             onPressed: () {
-                              setState(() {
-                                widget.storeService.deleteProduct(product.id);
-                              });
+                              ref
+                                  .read(storeServiceProvider)
+                                  .deleteProduct(product.id);
+                              ref.invalidate(productsProvider);
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Đã xóa ${product.name}')),
+                                SnackBar(
+                                    content: Text('Đã xóa ${product.name}')),
                               );
                             },
                           ),
@@ -337,7 +377,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  void _showAddProductDialog() {
+  void _showAddProductDialog(StoreConfig config) {
     final nameController = TextEditingController();
     final priceController = TextEditingController();
     final descController = TextEditingController();
@@ -353,14 +393,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               TextField(
                 controller: nameController,
-                decoration: const InputDecoration(labelText: 'Tên sản phẩm', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                    labelText: 'Tên sản phẩm', border: OutlineInputBorder()),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: priceController,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText: 'Giá bán (${widget.config.currencySymbol})',
+                  labelText: 'Giá bán (${config.currencySymbol})',
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -368,7 +409,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               TextField(
                 controller: descController,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Mô tả tóm tắt', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                    labelText: 'Mô tả tóm tắt', border: OutlineInputBorder()),
               ),
             ],
           ),
@@ -383,19 +425,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               final name = nameController.text.trim();
               final price = double.tryParse(priceController.text) ?? 0.0;
               if (name.isNotEmpty && price > 0) {
+                final categories = ref.read(categoriesProvider);
                 final newProduct = Product(
                   id: 'p_${DateTime.now().millisecondsSinceEpoch}',
                   name: name,
                   price: price,
-                  imageUrl: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500',
+                  imageUrl:
+                      'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500',
                   description: descController.text.trim(),
-                  categoryId: widget.storeService.categories.isNotEmpty
-                      ? widget.storeService.categories.first.id
+                  categoryId: categories.isNotEmpty
+                      ? categories.first.id
                       : 'c_default',
                 );
-                setState(() {
-                  widget.storeService.addProduct(newProduct);
-                });
+                ref.read(storeServiceProvider).addProduct(newProduct);
+                ref.invalidate(productsProvider);
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Đã thêm sản phẩm $name!')),
@@ -410,8 +453,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // TAB 3: ORDER MANAGEMENT
-  Widget _buildOrderManagementTab() {
-    final orders = widget.storeService.orders;
+  Widget _buildOrderManagementTab(StoreConfig config) {
+    final orders = ref.watch(ordersNotifierProvider);
 
     return Padding(
       padding: const EdgeInsets.all(24),
@@ -420,7 +463,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         children: [
           Text(
             'Quản Lý Đơn Hàng (${orders.length})',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context)
+                .textTheme
+                .titleLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
           Expanded(
@@ -429,20 +475,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 : Card(
                     child: ListView.separated(
                       itemCount: orders.length,
-                      separatorBuilder: (context, index) => const Divider(height: 1),
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
                       itemBuilder: (context, index) {
                         final order = orders[index];
                         return ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: _getStatusColor(order.status).withValues(alpha: 0.2),
-                            child: Icon(_getStatusIcon(order.status), color: _getStatusColor(order.status), size: 20),
+                            backgroundColor: _getStatusColor(order.status)
+                                .withValues(alpha: 0.2),
+                            child: Icon(_getStatusIcon(order.status),
+                                color: _getStatusColor(order.status), size: 20),
                           ),
                           title: Text(
                             '${order.id} — ${order.customerName} (${order.customerPhone})',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(
-                            'Địa chỉ: ${order.deliveryAddress}\nTổng tiền: ${order.totalAmount.toStringAsFixed(0)} ${widget.config.currencySymbol}',
+                            'Địa chỉ: ${order.deliveryAddress}\nTổng tiền: ${order.totalAmount.toStringAsFixed(0)} ${config.currencySymbol}',
                           ),
                           isThreeLine: true,
                           trailing: DropdownButton<OrderStatus>(
@@ -450,9 +499,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             underline: const SizedBox(),
                             onChanged: (newStatus) {
                               if (newStatus != null) {
-                                setState(() {
-                                  widget.storeService.updateOrderStatus(order.id, newStatus);
-                                });
+                                ref
+                                    .read(ordersNotifierProvider.notifier)
+                                    .updateStatus(order.id, newStatus);
                               }
                             },
                             items: OrderStatus.values.map((status) {

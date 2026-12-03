@@ -1,28 +1,27 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../config/store_config.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/product.dart';
-import '../../services/store_service.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/store_config_provider.dart';
 import 'cart_screen.dart';
 import 'checkout_screen.dart';
 
 /// Screen displaying in-depth product details, quantity selection, and direct purchasing.
-class ProductDetailScreen extends StatefulWidget {
+class ProductDetailScreen extends ConsumerStatefulWidget {
   final Product product;
-  final StoreConfig config;
-  final StoreService storeService;
 
   const ProductDetailScreen({
     super.key,
     required this.product,
-    required this.config,
-    required this.storeService,
   });
 
   @override
-  State<ProductDetailScreen> createState() => _ProductDetailScreenState();
+  ConsumerState<ProductDetailScreen> createState() =>
+      _ProductDetailScreenState();
 }
 
-class _ProductDetailScreenState extends State<ProductDetailScreen> {
+class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   int _quantity = 1;
 
   void _incrementQuantity() {
@@ -38,17 +37,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   void _addToCart({bool navigateToCheckout = false}) {
-    widget.storeService.addToCart(widget.product, quantity: _quantity);
-    setState(() {}); // refresh cart badge
+    ref
+        .read(cartNotifierProvider.notifier)
+        .addItem(widget.product, quantity: _quantity);
 
     if (navigateToCheckout) {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => CheckoutScreen(
-            config: widget.config,
-            storeService: widget.storeService,
-          ),
+          builder: (context) => const CheckoutScreen(),
         ),
       );
     } else {
@@ -64,10 +61,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => CartScreen(
-                    config: widget.config,
-                    storeService: widget.storeService,
-                  ),
+                  builder: (context) => const CartScreen(),
                 ),
               );
             },
@@ -82,7 +76,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final currency = widget.config.currencySymbol;
+    final config = ref.watch(activeStoreConfigProvider);
+    final cartItems = ref.watch(cartNotifierProvider);
+    final currency = config.currencySymbol;
 
     return Scaffold(
       appBar: AppBar(
@@ -98,15 +94,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => CartScreen(
-                        config: widget.config,
-                        storeService: widget.storeService,
-                      ),
+                      builder: (context) => const CartScreen(),
                     ),
-                  ).then((_) => setState(() {}));
+                  );
                 },
               ),
-              if (widget.storeService.cart.isNotEmpty)
+              if (cartItems.isNotEmpty)
                 Positioned(
                   right: 8,
                   top: 8,
@@ -117,7 +110,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       shape: BoxShape.circle,
                     ),
                     child: Text(
-                      '${widget.storeService.cart.length}',
+                      '${cartItems.length}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10,
@@ -138,15 +131,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             Container(
               height: 280,
               width: double.infinity,
-              color: Colors.grey.shade100,
-              child: Image.network(
-                widget.product.imageUrl,
+              color: colorScheme.surfaceContainerHighest,
+              child: CachedNetworkImage(
+                imageUrl: widget.product.imageUrl,
                 fit: BoxFit.cover,
-                errorBuilder: (ctx, err, stack) => Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    size: 64,
-                    color: Colors.grey.shade400,
+                placeholder: (ctx, url) => const Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+                errorWidget: (ctx, url, err) => Container(
+                  color: colorScheme.surfaceContainerHighest,
+                  child: Center(
+                    child: Icon(
+                      Icons.broken_image,
+                      size: 64,
+                      color: Colors.grey.shade400,
+                    ),
                   ),
                 ),
               ),
@@ -199,11 +202,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               child: IconButton(
                                 padding: EdgeInsets.zero,
                                 icon: const Icon(Icons.remove, size: 18),
-                                onPressed: _quantity > 1 ? _decrementQuantity : null,
+                                onPressed:
+                                    _quantity > 1 ? _decrementQuantity : null,
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 14),
                               child: Text(
                                 '$_quantity',
                                 style: const TextStyle(

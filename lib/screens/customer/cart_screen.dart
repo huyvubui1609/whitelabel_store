@@ -1,31 +1,23 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../config/store_config.dart';
-import '../../services/store_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/store_config_provider.dart';
 import '../../widgets/empty_state.dart';
 import 'checkout_screen.dart';
 
 /// Screen displaying cart items, real-time total, quantity manipulation, and checkout trigger.
-class CartScreen extends StatefulWidget {
-  final StoreConfig config;
-  final StoreService storeService;
-
-  const CartScreen({
-    super.key,
-    required this.config,
-    required this.storeService,
-  });
+class CartScreen extends ConsumerWidget {
+  const CartScreen({super.key});
 
   @override
-  State<CartScreen> createState() => _CartScreenState();
-}
-
-class _CartScreenState extends State<CartScreen> {
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final cartItems = widget.storeService.cart;
-    final currency = widget.config.currencySymbol;
+    final config = ref.watch(activeStoreConfigProvider);
+    final cartItems = ref.watch(cartNotifierProvider);
+    final total = ref.watch(cartTotalProvider);
+    final currency = config.currencySymbol;
 
     return Scaffold(
       appBar: AppBar(
@@ -48,9 +40,8 @@ class _CartScreenState extends State<CartScreen> {
                       ),
                       TextButton(
                         onPressed: () {
-                          widget.storeService.clearCart();
+                          ref.read(cartNotifierProvider.notifier).clear();
                           Navigator.pop(ctx);
-                          setState(() {});
                         },
                         child: const Text(
                           'Xóa hết',
@@ -97,13 +88,24 @@ class _CartScreenState extends State<CartScreen> {
                           child: Container(
                             width: 64,
                             height: 64,
-                            color: Colors.grey.shade200,
-                            child: Image.network(
-                              item.product.imageUrl,
+                            color: colorScheme.surfaceContainerHighest,
+                            child: CachedNetworkImage(
+                              imageUrl: item.product.imageUrl,
                               fit: BoxFit.cover,
-                              errorBuilder: (ctx, err, stack) => const Icon(
-                                Icons.broken_image_outlined,
-                                color: Colors.grey,
+                              placeholder: (ctx, url) => const Center(
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2),
+                                ),
+                              ),
+                              errorWidget: (ctx, url, err) => Container(
+                                color: colorScheme.surfaceContainerHighest,
+                                child: const Icon(
+                                  Icons.broken_image,
+                                  color: Colors.grey,
+                                ),
                               ),
                             ),
                           ),
@@ -152,13 +154,16 @@ class _CartScreenState extends State<CartScreen> {
                                           height: 44,
                                           child: IconButton(
                                             padding: EdgeInsets.zero,
-                                            icon: const Icon(Icons.remove, size: 16),
+                                            icon: const Icon(Icons.remove,
+                                                size: 16),
                                             onPressed: () {
-                                              widget.storeService.updateCartQuantity(
-                                                item.product.id,
-                                                item.quantity - 1,
-                                              );
-                                              setState(() {});
+                                              ref
+                                                  .read(cartNotifierProvider
+                                                      .notifier)
+                                                  .updateQuantity(
+                                                    item.product.id,
+                                                    item.quantity - 1,
+                                                  );
                                             },
                                           ),
                                         ),
@@ -179,13 +184,16 @@ class _CartScreenState extends State<CartScreen> {
                                           height: 44,
                                           child: IconButton(
                                             padding: EdgeInsets.zero,
-                                            icon: const Icon(Icons.add, size: 16),
+                                            icon:
+                                                const Icon(Icons.add, size: 16),
                                             onPressed: () {
-                                              widget.storeService.updateCartQuantity(
-                                                item.product.id,
-                                                item.quantity + 1,
-                                              );
-                                              setState(() {});
+                                              ref
+                                                  .read(cartNotifierProvider
+                                                      .notifier)
+                                                  .updateQuantity(
+                                                    item.product.id,
+                                                    item.quantity + 1,
+                                                  );
                                             },
                                           ),
                                         ),
@@ -215,8 +223,9 @@ class _CartScreenState extends State<CartScreen> {
                             color: Colors.red.shade400,
                             tooltip: 'Xóa món này',
                             onPressed: () {
-                              widget.storeService.removeFromCart(item.product.id);
-                              setState(() {});
+                              ref
+                                  .read(cartNotifierProvider.notifier)
+                                  .removeItem(item.product.id);
                             },
                           ),
                         ),
@@ -252,7 +261,7 @@ class _CartScreenState extends State<CartScreen> {
                           style: TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                         Text(
-                          '${widget.storeService.cartTotal.toStringAsFixed(0)} $currency',
+                          '${total.toStringAsFixed(0)} $currency',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -277,12 +286,9 @@ class _CartScreenState extends State<CartScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => CheckoutScreen(
-                                config: widget.config,
-                                storeService: widget.storeService,
-                              ),
+                              builder: (context) => const CheckoutScreen(),
                             ),
-                          ).then((_) => setState(() {}));
+                          );
                         },
                         icon: const Icon(Icons.arrow_forward, size: 18),
                         label: const Text(

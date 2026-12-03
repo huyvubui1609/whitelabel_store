@@ -1,7 +1,10 @@
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whitelabel_store/config/store_config.dart';
+import 'package:whitelabel_store/database/app_database.dart';
 import 'package:whitelabel_store/models/order.dart';
 import 'package:whitelabel_store/models/product.dart';
+import 'package:whitelabel_store/services/drift_store_service.dart';
 import 'package:whitelabel_store/services/mock_store_service.dart';
 
 void main() {
@@ -34,7 +37,6 @@ void main() {
       expect(service.cart.length, 1);
       expect(service.cartTotal, p1.price);
 
-      // Add same product again -> quantity increments
       service.addToCart(p1, quantity: 2);
       expect(service.cart.length, 1);
       expect(service.cart.first.quantity, 3);
@@ -49,7 +51,6 @@ void main() {
       service.updateCartQuantity(p1.id, 5);
       expect(service.cart.first.quantity, 5);
 
-      // Setting quantity to 0 removes the item
       service.updateCartQuantity(p1.id, 0);
       expect(service.cart.isEmpty, isTrue);
     });
@@ -76,7 +77,8 @@ void main() {
         categoryId: 'c_banh',
       );
       service.updateProduct(updated);
-      expect(service.products.firstWhere((p) => p.id == 'test_p1').price, 18000);
+      expect(
+          service.products.firstWhere((p) => p.id == 'test_p1').price, 18000);
 
       service.deleteProduct('test_p1');
       expect(service.products.any((p) => p.id == 'test_p1'), isFalse);
@@ -99,15 +101,76 @@ void main() {
       expect(order.customerEmail, 'levanc@example.com');
       expect(order.totalAmount, expectedTotal);
       expect(order.status, OrderStatus.pending);
-      expect(service.cart.isEmpty, isTrue); // Cart must be cleared after order
+      expect(service.cart.isEmpty, isTrue);
       expect(service.orders.first.id, order.id);
 
-      // Update status lifecycle
       service.updateOrderStatus(order.id, OrderStatus.confirmed);
-      expect(service.orders.firstWhere((o) => o.id == order.id).status, OrderStatus.confirmed);
+      expect(service.orders.firstWhere((o) => o.id == order.id).status,
+          OrderStatus.confirmed);
 
       service.updateOrderStatus(order.id, OrderStatus.completed);
-      expect(service.orders.firstWhere((o) => o.id == order.id).status, OrderStatus.completed);
+      expect(service.orders.firstWhere((o) => o.id == order.id).status,
+          OrderStatus.completed);
+    });
+  });
+
+  group('DriftStoreService Unit Tests (in-memory SQLite)', () {
+    late AppDatabase db;
+    late DriftStoreService service;
+
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      service = DriftStoreService(db);
+      await service.ensureInitialized(StoreType.bakery);
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test('Seeds bakery categories and products on empty DB', () {
+      expect(service.categories.length, 3);
+      expect(service.products.length, 3);
+      expect(service.categories.any((c) => c.id == 'c_banh'), isTrue);
+    });
+
+    test('Persists cart items across service instances', () async {
+      final product = service.products.first;
+      service.addToCart(product, quantity: 2);
+      expect(service.cartTotal, product.price * 2);
+
+      // Simulate app restart by creating a new DriftStoreService on the same DB
+      final reloadedService = DriftStoreService(db);
+      await reloadedService.ensureInitialized(StoreType.bakery);
+
+      expect(reloadedService.cart.length, 1);
+      expect(reloadedService.cart.first.quantity, 2);
+      expect(reloadedService.cartTotal, product.price * 2);
+    });
+
+    test('Persists orders and clears cart on createOrder', () async {
+      final product = service.products.first;
+      service.addToCart(product, quantity: 3);
+
+      final order = service.createOrder(
+        customerName: 'Phạm Thị D',
+        customerPhone: '0909998887',
+        customerEmail: 'd@example.com',
+        deliveryAddress: '100 Pasteur, Q.1',
+      );
+
+      expect(order.totalAmount, product.price * 3);
+      expect(service.cart.isEmpty, isTrue);
+
+      await service.flush();
+
+      final reloadedService = DriftStoreService(db);
+      await reloadedService.ensureInitialized(StoreType.bakery);
+
+      expect(reloadedService.cart.isEmpty, isTrue);
+      expect(reloadedService.orders.length, 1);
+      expect(reloadedService.orders.first.id, order.id);
+      expect(reloadedService.orders.first.items.first.quantity, 3);
     });
   });
 }

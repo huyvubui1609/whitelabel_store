@@ -1,24 +1,19 @@
 import 'package:flutter/material.dart';
-import '../../config/store_config.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/order.dart';
-import '../../services/store_service.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/order_provider.dart';
+import '../../providers/store_config_provider.dart';
 
 /// Screen handling customer checkout, phone & email validation, payment selection, and order creation.
-class CheckoutScreen extends StatefulWidget {
-  final StoreConfig config;
-  final StoreService storeService;
-
-  const CheckoutScreen({
-    super.key,
-    required this.config,
-    required this.storeService,
-  });
+class CheckoutScreen extends ConsumerStatefulWidget {
+  const CheckoutScreen({super.key});
 
   @override
-  State<CheckoutScreen> createState() => _CheckoutScreenState();
+  ConsumerState<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
-class _CheckoutScreenState extends State<CheckoutScreen> {
+class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -42,7 +37,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    if (widget.storeService.cart.isEmpty) {
+    if (ref.read(cartNotifierProvider).isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Giỏ hàng của bạn đang trống!')),
       );
@@ -51,13 +46,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     setState(() => _isSubmitting = true);
 
-    // Business flow: create order through StoreService
-    final order = widget.storeService.createOrder(
-      customerName: _nameController.text.trim(),
-      customerPhone: _phoneController.text.trim(),
-      customerEmail: _emailController.text.trim(),
-      deliveryAddress: _addressController.text.trim(),
-    );
+    final order = ref.read(ordersNotifierProvider.notifier).createOrder(
+          customerName: _nameController.text.trim(),
+          customerPhone: _phoneController.text.trim(),
+          customerEmail: _emailController.text.trim(),
+          deliveryAddress: _addressController.text.trim(),
+        );
 
     setState(() => _isSubmitting = false);
 
@@ -65,7 +59,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _showSuccessDialog(Order order) {
-    final currency = widget.config.currencySymbol;
+    final config = ref.read(activeStoreConfigProvider);
+    final currency = config.currencySymbol;
 
     showDialog(
       context: context,
@@ -84,7 +79,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Cảm ơn bạn đã mua hàng tại ${widget.config.storeName}!',
+              'Cảm ơn bạn đã mua hàng tại ${config.storeName}!',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
@@ -100,9 +95,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Text('Mã đơn hàng: #${order.id}',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
-                  Text('Tổng thanh toán: ${order.totalAmount.toStringAsFixed(0)} $currency'),
+                  Text(
+                      'Tổng thanh toán: ${order.totalAmount.toStringAsFixed(0)} $currency'),
                   const SizedBox(height: 4),
-                  Text('Email nhận hóa đơn: ${order.customerEmail ?? "Không có"}'),
+                  Text(
+                      'Email nhận hóa đơn: ${order.customerEmail ?? "Không có"}'),
                   const SizedBox(height: 4),
                   Text(
                     'Phương thức: ${_paymentMethod == "cod" ? "Tiền mặt khi nhận hàng (COD)" : "Chuyển khoản ngân hàng"}',
@@ -125,7 +122,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             onPressed: () {
               Navigator.of(ctx).pop(); // close dialog
-              Navigator.of(context).popUntil((route) => route.isFirst); // back to home
+              Navigator.of(context)
+                  .popUntil((route) => route.isFirst); // back to home
             },
             child: const Text('Về trang chủ'),
           ),
@@ -138,8 +136,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final currency = widget.config.currencySymbol;
-    final cartItems = widget.storeService.cart;
+    final config = ref.watch(activeStoreConfigProvider);
+    final cartItems = ref.watch(cartNotifierProvider);
+    final total = ref.watch(cartTotalProvider);
+    final currency = config.currencySymbol;
 
     return Scaffold(
       appBar: AppBar(
@@ -164,11 +164,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         children: [
                           const Text(
                             'Tóm tắt đơn hàng',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.bold),
                           ),
                           Text(
                             '${cartItems.length} món',
-                            style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -189,7 +192,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 ),
                                 Text(
                                   '${item.totalPrice.toStringAsFixed(0)} $currency',
-                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13),
                                 ),
                               ],
                             ),
@@ -198,9 +203,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Tổng cộng:', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const Text('Tổng cộng:',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
                           Text(
-                            '${widget.storeService.cartTotal.toStringAsFixed(0)} $currency',
+                            '${total.toStringAsFixed(0)} $currency',
                             style: TextStyle(
                               color: colorScheme.primary,
                               fontSize: 16,
@@ -229,8 +235,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   prefixIcon: Icon(Icons.person_outline),
                   border: OutlineInputBorder(),
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Vui lòng nhập họ và tên' : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Vui lòng nhập họ và tên'
+                    : null,
               ),
               const SizedBox(height: 14),
 
@@ -255,7 +262,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Customer Email (Inherited from sweetstore_manager validation rule)
+              // Customer Email
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
@@ -268,7 +275,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   if (v == null || v.trim().isEmpty) {
                     return 'Vui lòng nhập email nhận hóa đơn';
                   }
-                  if (!RegExp(r'^[\w\.-]+@[\w\.-]+\.\w{2,}$').hasMatch(v.trim())) {
+                  if (!RegExp(r'^[\w\.-]+@[\w\.-]+\.\w{2,}$')
+                      .hasMatch(v.trim())) {
                     return 'Địa chỉ email không hợp lệ (ví dụ: name@example.com)';
                   }
                   return null;
@@ -285,8 +293,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   prefixIcon: Icon(Icons.location_on_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Vui lòng nhập địa chỉ nhận hàng' : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Vui lòng nhập địa chỉ nhận hàng'
+                    : null,
               ),
               const SizedBox(height: 24),
               const Text(
@@ -300,16 +309,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 onChanged: (val) {
                   if (val != null) setState(() => _paymentMethod = val);
                 },
-                child: Column(
+                child: const Column(
                   children: [
                     RadioListTile<String>(
-                      title: const Text('Thanh toán tiền mặt khi nhận hàng (COD)'),
-                      subtitle: const Text('Nhận hàng kiểm tra và thanh toán trực tiếp'),
+                      title: Text('Thanh toán tiền mặt khi nhận hàng (COD)'),
+                      subtitle:
+                          Text('Nhận hàng kiểm tra và thanh toán trực tiếp'),
                       value: 'cod',
                     ),
                     RadioListTile<String>(
-                      title: const Text('Chuyển khoản ngân hàng'),
-                      subtitle: const Text('Chuyển khoản qua số tài khoản cửa hàng'),
+                      title: Text('Chuyển khoản ngân hàng'),
+                      subtitle:
+                          Text('Chuyển khoản qua số tài khoản cửa hàng'),
                       value: 'bank_transfer',
                     ),
                   ],
@@ -318,7 +329,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
               if (_paymentMethod == 'bank_transfer')
                 Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  margin:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.amber.shade50,
@@ -330,13 +342,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     children: [
                       const Text(
                         'Thông tin tài khoản thụ hưởng:',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       const SizedBox(height: 4),
-                      Text('Ngân hàng: Vietcombank (Chi nhánh TP.HCM)'),
-                      Text('Số tài khoản: 0123 456 789'),
-                      Text('Chủ tài khoản: ${widget.config.storeName.toUpperCase()}'),
-                      Text('Nội dung: [Số điện thoại của bạn]'),
+                      const Text('Ngân hàng: Vietcombank (Chi nhánh TP.HCM)'),
+                      const Text('Số tài khoản: 0123 456 789'),
+                      Text(
+                          'Chủ tài khoản: ${config.storeName.toUpperCase()}'),
+                      const Text('Nội dung: [Số điện thoại của bạn]'),
                     ],
                   ),
                 ),
@@ -360,14 +374,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2),
                         )
                       : const Icon(Icons.check_circle_outline),
                   label: Text(
                     _isSubmitting
                         ? 'Đang xử lý đặt hàng...'
-                        : 'Xác nhận đặt hàng (${widget.storeService.cartTotal.toStringAsFixed(0)} $currency)',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        : 'Xác nhận đặt hàng (${total.toStringAsFixed(0)} $currency)',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),

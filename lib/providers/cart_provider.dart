@@ -10,25 +10,25 @@ class CartNotifier extends _$CartNotifier {
   @override
   List<CartItem> build() {
     final service = ref.watch(storeServiceProvider);
-    return service.cart;
+    return [...service.cart];
   }
 
   void addItem(Product product, {int quantity = 1}) {
     final service = ref.read(storeServiceProvider);
     service.addToCart(product, quantity: quantity);
-    state = service.cart;
+    state = [...service.cart];
   }
 
   void removeItem(String productId) {
     final service = ref.read(storeServiceProvider);
     service.removeFromCart(productId);
-    state = service.cart;
+    state = [...service.cart];
   }
 
   void updateQuantity(String productId, int quantity) {
     final service = ref.read(storeServiceProvider);
     service.updateCartQuantity(productId, quantity);
-    state = service.cart;
+    state = [...service.cart];
   }
 
   void clear() {

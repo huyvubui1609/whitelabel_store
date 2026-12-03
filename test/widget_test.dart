@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whitelabel_store/config/store_config.dart';
 import 'package:whitelabel_store/main.dart';
 import 'package:whitelabel_store/models/product.dart';
+import 'package:whitelabel_store/providers/store_config_provider.dart';
 import 'package:whitelabel_store/screens/admin/admin_dashboard_screen.dart';
 import 'package:whitelabel_store/screens/customer/cart_screen.dart';
 import 'package:whitelabel_store/screens/customer/checkout_screen.dart';
@@ -11,26 +13,34 @@ import 'package:whitelabel_store/screens/customer/store_home_screen.dart';
 import 'package:whitelabel_store/services/mock_store_service.dart';
 
 void main() {
-  testWidgets('WhiteLabelStoreApp mounts without errors', (WidgetTester tester) async {
-    await tester.pumpWidget(const WhiteLabelStoreApp());
+  testWidgets('WhiteLabelStoreApp mounts without errors',
+      (WidgetTester tester) async {
+    final service = MockStoreService()..loadSampleDataFor(StoreType.bakery);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [storeServiceProvider.overrideWithValue(service)],
+        child: const WhiteLabelStoreApp(),
+      ),
+    );
     expect(find.byType(MaterialApp), findsOneWidget);
   });
 
-  testWidgets('AdminDashboardScreen displays desktop overview and product management', (WidgetTester tester) async {
+  testWidgets(
+      'AdminDashboardScreen displays desktop overview and product management',
+      (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final service = MockStoreService();
-    service.loadSampleDataFor(StoreType.bakery);
+    final service = MockStoreService()..loadSampleDataFor(StoreType.bakery);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: AdminDashboardScreen(
-          config: StoreConfig.sweetStore,
-          storeService: service,
-          onSwitchStore: (_) {},
+      ProviderScope(
+        overrides: [storeServiceProvider.overrideWithValue(service)],
+        child: const MaterialApp(
+          home: AdminDashboardScreen(),
         ),
       ),
     );
@@ -44,26 +54,25 @@ void main() {
 
     // Switch to Products tab
     await tester.tap(find.text('Sản phẩm'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Thêm Sản Phẩm Mới'), findsOneWidget);
 
     // Switch to Orders tab
     await tester.tap(find.text('Đơn hàng'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.textContaining('Quản Lý Đơn Hàng'), findsOneWidget);
   });
 
-  testWidgets('StoreHomeScreen displays catalog and category chips', (WidgetTester tester) async {
-    final service = MockStoreService();
-    service.loadSampleDataFor(StoreType.bakery);
+  testWidgets('StoreHomeScreen displays catalog, category chips, and search',
+      (WidgetTester tester) async {
+    final service = MockStoreService()..loadSampleDataFor(StoreType.bakery);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: StoreConfig.sweetStore.themeData,
-        home: StoreHomeScreen(
-          config: StoreConfig.sweetStore,
-          storeService: service,
-          onSwitchStore: (_) {},
+      ProviderScope(
+        overrides: [storeServiceProvider.overrideWithValue(service)],
+        child: MaterialApp(
+          theme: StoreConfig.sweetStore.themeData,
+          home: const StoreHomeScreen(),
         ),
       ),
     );
@@ -71,11 +80,20 @@ void main() {
     expect(find.text('Sweet Store'), findsOneWidget);
     expect(find.text('Tất cả'), findsOneWidget);
     expect(find.text('Bánh Ngọt & Bánh Mì'), findsOneWidget);
+
+    // Search with 300ms debounce
+    await tester.enterText(find.byType(TextField), 'Croissant');
+    await tester.pump(const Duration(milliseconds: 350));
+
+    // CategoryBar hides when searching, and Croissant remains visible
+    expect(find.text('Tất cả'), findsNothing);
+    expect(find.textContaining('Croissant'), findsOneWidget);
   });
 
-  testWidgets('ProductDetailScreen allows quantity adjustment and add to cart', (WidgetTester tester) async {
-    final service = MockStoreService();
-    service.clearCart();
+  testWidgets(
+      'ProductDetailScreen allows quantity adjustment and add to cart',
+      (WidgetTester tester) async {
+    final service = MockStoreService()..clearCart();
 
     const sampleProduct = Product(
       id: 'test_p1',
@@ -87,12 +105,11 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: StoreConfig.sweetStore.themeData,
-        home: ProductDetailScreen(
-          product: sampleProduct,
-          config: StoreConfig.sweetStore,
-          storeService: service,
+      ProviderScope(
+        overrides: [storeServiceProvider.overrideWithValue(service)],
+        child: MaterialApp(
+          theme: StoreConfig.sweetStore.themeData,
+          home: const ProductDetailScreen(product: sampleProduct),
         ),
       ),
     );
@@ -115,9 +132,10 @@ void main() {
     expect(service.cartTotal, 100000);
   });
 
-  testWidgets('CartScreen displays items, updates quantity and shows empty state', (WidgetTester tester) async {
-    final service = MockStoreService();
-    service.clearCart();
+  testWidgets(
+      'CartScreen displays items, updates quantity and shows empty state',
+      (WidgetTester tester) async {
+    final service = MockStoreService()..clearCart();
 
     const sampleProduct = Product(
       id: 'test_p1',
@@ -131,11 +149,11 @@ void main() {
     service.addToCart(sampleProduct, quantity: 1);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: StoreConfig.sweetStore.themeData,
-        home: CartScreen(
-          config: StoreConfig.sweetStore,
-          storeService: service,
+      ProviderScope(
+        overrides: [storeServiceProvider.overrideWithValue(service)],
+        child: MaterialApp(
+          theme: StoreConfig.sweetStore.themeData,
+          home: const CartScreen(),
         ),
       ),
     );
@@ -158,9 +176,10 @@ void main() {
     expect(find.text('Giỏ hàng đang trống'), findsOneWidget);
   });
 
-  testWidgets('CheckoutScreen validates inputs and completes order creation', (WidgetTester tester) async {
-    final service = MockStoreService();
-    service.clearCart();
+  testWidgets(
+      'CheckoutScreen validates inputs and completes order creation',
+      (WidgetTester tester) async {
+    final service = MockStoreService()..clearCart();
 
     const sampleProduct = Product(
       id: 'test_p1',
@@ -174,11 +193,11 @@ void main() {
     service.addToCart(sampleProduct, quantity: 2);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: StoreConfig.sweetStore.themeData,
-        home: CheckoutScreen(
-          config: StoreConfig.sweetStore,
-          storeService: service,
+      ProviderScope(
+        overrides: [storeServiceProvider.overrideWithValue(service)],
+        child: MaterialApp(
+          theme: StoreConfig.sweetStore.themeData,
+          home: const CheckoutScreen(),
         ),
       ),
     );
@@ -187,17 +206,25 @@ void main() {
     expect(find.text('120000 ₫'), findsWidgets);
 
     // Fill form
-    await tester.enterText(find.widgetWithText(TextFormField, 'Họ và tên khách hàng *'), 'Nguyễn Văn Test');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại liên hệ *'), '0901234567');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Email nhận hóa đơn điện tử *'), 'test@example.com');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Địa chỉ nhận hàng chi tiết *'), '789 Đường ABC, Q.1');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Họ và tên khách hàng *'),
+        'Nguyễn Văn Test');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Số điện thoại liên hệ *'),
+        '0901234567');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email nhận hóa đơn điện tử *'),
+        'test@example.com');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Địa chỉ nhận hàng chi tiết *'),
+        '789 Đường ABC, Q.1');
 
     // Scroll to submit button and tap
     final submitButtonFinder = find.textContaining('Xác nhận đặt hàng');
     await tester.ensureVisible(submitButtonFinder);
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(submitButtonFinder);
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     // Verify Success Dialog
     expect(find.text('Đặt hàng thành công!'), findsOneWidget);

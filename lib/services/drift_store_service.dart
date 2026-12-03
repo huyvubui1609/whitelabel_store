@@ -9,8 +9,9 @@ import 'store_service.dart';
 // shortcut: in-device only, no cross-device sync; upgrade when Supabase backend is added in MVP 3.
 class DriftStoreService implements StoreService {
   final AppDatabase _db;
+  final void Function()? onLoaded;
 
-  DriftStoreService(this._db);
+  DriftStoreService(this._db, {this.onLoaded});
 
   // --- Synchronous state (cached from DB, populated via loadSampleDataFor) ---
   List<Category> _categories = [];
@@ -34,18 +35,31 @@ class DriftStoreService implements StoreService {
   double get cartTotal =>
       _cartCache.fold(0, (sum, item) => sum + item.totalPrice);
 
+  // Serializes fire-and-forget DB writes so sequential sync calls (e.g. addToCart -> createOrder) never race.
+  Future<void> _writeQueue = Future.value();
+
+  void _enqueue(Future<void> Function() op) {
+    _writeQueue = _writeQueue.then((_) => op());
+  }
+
+  /// Waits for all queued DB writes to finish.
+  Future<void> flush() => _writeQueue;
+
   /// Seeds sample data on first launch, then loads from DB.
   @override
   void loadSampleDataFor(StoreType storeType) {
-    _seedAndLoad(storeType);
+    ensureInitialized(storeType);
   }
 
-  void _seedAndLoad(StoreType storeType) async {
+  /// Awaits DB seeding (if empty) and loads categories, products, cart, and orders.
+  Future<void> ensureInitialized(StoreType storeType) async {
+    await _writeQueue;
     final hasProducts = await _db.productDao.hasProducts();
     if (!hasProducts) {
       await _insertSampleData(storeType);
     }
     await _loadFromDb();
+    onLoaded?.call();
   }
 
   Future<void> _loadFromDb() async {
@@ -81,7 +95,7 @@ class DriftStoreService implements StoreService {
 
   @override
   void addToCart(Product product, {int quantity = 1}) {
-    _db.cartDao.upsertCartItem(product.id, quantity);
+    _enqueue(() => _db.cartDao.upsertCartItem(product.id, quantity));
     final idx = _cartCache.indexWhere((c) => c.product.id == product.id);
     if (idx >= 0) {
       _cartCache[idx].quantity += quantity;
@@ -92,13 +106,13 @@ class DriftStoreService implements StoreService {
 
   @override
   void removeFromCart(String productId) {
-    _db.cartDao.removeItem(productId);
+    _enqueue(() => _db.cartDao.removeItem(productId));
     _cartCache.removeWhere((c) => c.product.id == productId);
   }
 
   @override
   void updateCartQuantity(String productId, int quantity) {
-    _db.cartDao.updateQuantity(productId, quantity);
+    _enqueue(() => _db.cartDao.updateQuantity(productId, quantity));
     if (quantity <= 0) {
       _cartCache.removeWhere((c) => c.product.id == productId);
     } else {
@@ -109,7 +123,7 @@ class DriftStoreService implements StoreService {
 
   @override
   void clearCart() {
-    _db.cartDao.clearCart();
+    _enqueue(_db.cartDao.clearCart);
     _cartCache.clear();
   }
 
@@ -117,13 +131,13 @@ class DriftStoreService implements StoreService {
 
   @override
   void addProduct(Product product) {
-    _db.productDao.upsertProduct(_productToCompanion(product));
+    _enqueue(() => _db.productDao.upsertProduct(_productToCompanion(product)));
     _products = [..._products, product];
   }
 
   @override
   void updateProduct(Product product) {
-    _db.productDao.upsertProduct(_productToCompanion(product));
+    _enqueue(() => _db.productDao.upsertProduct(_productToCompanion(product)));
     final idx = _products.indexWhere((p) => p.id == product.id);
     if (idx >= 0) {
       final updated = [..._products];
@@ -134,7 +148,7 @@ class DriftStoreService implements StoreService {
 
   @override
   void deleteProduct(String id) {
-    _db.productDao.deleteProduct(id);
+    _enqueue(() => _db.productDao.deleteProduct(id));
     _products = _products.where((p) => p.id != id).toList();
   }
 
@@ -151,6 +165,7 @@ class DriftStoreService implements StoreService {
         'ORD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
     final total = cartTotal;
     final now = DateTime.now();
+    final itemsSnapshot = List<CartItem>.from(_cartCache);
 
     final order = Order(
       id: orderId,
@@ -158,34 +173,33 @@ class DriftStoreService implements StoreService {
       customerPhone: customerPhone,
       customerEmail: customerEmail,
       deliveryAddress: deliveryAddress,
-      items: List.from(_cartCache),
+      items: itemsSnapshot,
       totalAmount: total,
       status: OrderStatus.pending,
       createdAt: now,
     );
 
-    // Persist order header
-    _db.orderDao.insertOrder(OrdersTableCompanion(
-      id: Value(orderId),
-      customerName: Value(customerName),
-      customerPhone: Value(customerPhone),
-      customerEmail: Value(customerEmail),
-      deliveryAddress: Value(deliveryAddress),
-      totalAmount: Value(total),
-      status: const Value('pending'),
-      createdAt: Value(now),
-    ));
-
-    // Persist order items
-    for (final item in _cartCache) {
-      _db.orderDao.insertOrderItem(OrderItemsTableCompanion(
-        orderId: Value(orderId),
-        productId: Value(item.product.id),
-        productName: Value(item.product.name),
-        productPrice: Value(item.product.price),
-        quantity: Value(item.quantity),
+    _enqueue(() async {
+      await _db.orderDao.insertOrder(OrdersTableCompanion(
+        id: Value(orderId),
+        customerName: Value(customerName),
+        customerPhone: Value(customerPhone),
+        customerEmail: Value(customerEmail),
+        deliveryAddress: Value(deliveryAddress),
+        totalAmount: Value(total),
+        status: const Value('pending'),
+        createdAt: Value(now),
       ));
-    }
+      for (final item in itemsSnapshot) {
+        await _db.orderDao.insertOrderItem(OrderItemsTableCompanion(
+          orderId: Value(orderId),
+          productId: Value(item.product.id),
+          productName: Value(item.product.name),
+          productPrice: Value(item.product.price),
+          quantity: Value(item.quantity),
+        ));
+      }
+    });
 
     _orders = [order, ..._orders];
     clearCart();
@@ -194,7 +208,7 @@ class DriftStoreService implements StoreService {
 
   @override
   void updateOrderStatus(String orderId, OrderStatus status) {
-    _db.orderDao.updateOrderStatus(orderId, status.name);
+    _enqueue(() => _db.orderDao.updateOrderStatus(orderId, status.name));
     final idx = _orders.indexWhere((o) => o.id == orderId);
     if (idx >= 0) {
       final old = _orders[idx];

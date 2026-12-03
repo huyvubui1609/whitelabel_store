@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../models/product.dart';
 
@@ -7,6 +8,7 @@ class ProductCard extends StatelessWidget {
   final String currencySymbol;
   final VoidCallback onAddToCart;
   final VoidCallback? onTap;
+  final String? searchQuery;
 
   const ProductCard({
     super.key,
@@ -14,12 +16,14 @@ class ProductCard extends StatelessWidget {
     required this.currencySymbol,
     required this.onAddToCart,
     this.onTap,
+    this.searchQuery,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primaryColor = theme.colorScheme.primary;
+    final colorScheme = theme.colorScheme;
+    final primaryColor = colorScheme.primary;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -30,13 +34,24 @@ class ProductCard extends StatelessWidget {
           children: [
             Expanded(
               child: Container(
-                color: Colors.grey.shade200,
+                color: colorScheme.surfaceContainerHighest,
                 width: double.infinity,
-                child: Image.network(
-                  product.imageUrl,
+                child: CachedNetworkImage(
+                  imageUrl: product.imageUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (ctx, err, stack) => const Center(
-                    child: Icon(Icons.broken_image, size: 40, color: Colors.grey),
+                  placeholder: (ctx, url) => const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                  errorWidget: (ctx, url, err) => Container(
+                    color: colorScheme.surfaceContainerHighest,
+                    child: const Center(
+                      child: Icon(Icons.broken_image,
+                          size: 40, color: Colors.grey),
+                    ),
                   ),
                 ),
               ),
@@ -46,12 +61,7 @@ class ProductCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    product.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
+                  _buildHighlightedName(context),
                   const SizedBox(height: 6),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -80,7 +90,8 @@ class ProductCard extends StatelessWidget {
                               color: primaryColor,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.add, size: 16, color: Colors.white),
+                            child: const Icon(Icons.add,
+                                size: 16, color: Colors.white),
                           ),
                         ),
                       ),
@@ -91,6 +102,59 @@ class ProductCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHighlightedName(BuildContext context) {
+    final baseStyle = DefaultTextStyle.of(context).style.copyWith(
+          fontWeight: FontWeight.w500,
+          fontSize: 13,
+        );
+    final query = searchQuery?.trim() ?? '';
+    if (query.isEmpty) {
+      return Text(
+        product.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: baseStyle.copyWith(fontWeight: FontWeight.bold),
+      );
+    }
+
+    final lowerName = product.name.toLowerCase();
+    final lowerQuery = query.toLowerCase();
+    final matchIndex = lowerName.indexOf(lowerQuery);
+    if (matchIndex < 0) {
+      return Text(
+        product.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: baseStyle.copyWith(fontWeight: FontWeight.bold),
+      );
+    }
+
+    final before = product.name.substring(0, matchIndex);
+    final match =
+        product.name.substring(matchIndex, matchIndex + query.length);
+    final after = product.name.substring(matchIndex + query.length);
+    final highlightColor = Theme.of(context).colorScheme.primary;
+
+    return RichText(
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      text: TextSpan(
+        style: baseStyle,
+        children: [
+          if (before.isNotEmpty) TextSpan(text: before),
+          TextSpan(
+            text: match,
+            style: baseStyle.copyWith(
+              fontWeight: FontWeight.w800,
+              color: highlightColor,
+            ),
+          ),
+          if (after.isNotEmpty) TextSpan(text: after),
+        ],
       ),
     );
   }
