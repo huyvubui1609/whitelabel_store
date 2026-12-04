@@ -23,7 +23,7 @@ final cartTotalProvider = AutoDisposeProvider<double>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef CartTotalRef = AutoDisposeProviderRef<double>;
-String _$cartNotifierHash() => r'04963f565e27f215dc216636d0ba368b1fd97212';
+String _$cartNotifierHash() => r'52c5a7b06c4e50776241eb5df686daa8ec911383';
 
 /// See also [CartNotifier].
 @ProviderFor(CartNotifier)

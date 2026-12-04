@@ -71,14 +71,17 @@ class DriftStoreService implements StoreService {
     final catRows = await _db.productDao.getCategories(storeId: storeId);
     _categories = catRows.map(_rowToCategory).toList();
 
-    final orderRows = await _db.orderDao.getAllOrders();
-    _orders = [];
-    for (final o in orderRows) {
-      final itemRows = await _db.orderDao.getOrderItems(o.id);
-      _orders.add(_rowToOrder(o, itemRows));
+    final orderRows = await _db.orderDao.getAllOrders(storeId: storeId);
+    final allOrderItems = await _db.orderDao.getAllOrderItems();
+    final itemsByOrder = <String, List<OrderItemsTableData>>{};
+    for (final item in allOrderItems) {
+      itemsByOrder.putIfAbsent(item.orderId, () => []).add(item);
     }
+    _orders = orderRows
+        .map((o) => _rowToOrder(o, itemsByOrder[o.id] ?? const []))
+        .toList();
 
-    final cartRows = await _db.cartDao.getCartWithProducts();
+    final cartRows = await _db.cartDao.getCartWithProducts(storeId: storeId);
     _cartCache.clear();
     for (final row in cartRows) {
       final productRow = row.readTable(_db.productsTable);
@@ -97,7 +100,9 @@ class DriftStoreService implements StoreService {
 
   @override
   void addToCart(Product product, {int quantity = 1}) {
-    _enqueue(() => _db.cartDao.upsertCartItem(product.id, quantity));
+    final storeId = _activeStoreType.name;
+    _enqueue(() =>
+        _db.cartDao.upsertCartItem(product.id, quantity, storeId: storeId));
     final idx = _cartCache.indexWhere((c) => c.product.id == product.id);
     if (idx >= 0) {
       _cartCache[idx].quantity += quantity;
@@ -108,13 +113,16 @@ class DriftStoreService implements StoreService {
 
   @override
   void removeFromCart(String productId) {
-    _enqueue(() => _db.cartDao.removeItem(productId));
+    final storeId = _activeStoreType.name;
+    _enqueue(() => _db.cartDao.removeItem(productId, storeId: storeId));
     _cartCache.removeWhere((c) => c.product.id == productId);
   }
 
   @override
   void updateCartQuantity(String productId, int quantity) {
-    _enqueue(() => _db.cartDao.updateQuantity(productId, quantity));
+    final storeId = _activeStoreType.name;
+    _enqueue(() =>
+        _db.cartDao.updateQuantity(productId, quantity, storeId: storeId));
     if (quantity <= 0) {
       _cartCache.removeWhere((c) => c.product.id == productId);
     } else {
@@ -125,7 +133,8 @@ class DriftStoreService implements StoreService {
 
   @override
   void clearCart() {
-    _enqueue(_db.cartDao.clearCart);
+    final storeId = _activeStoreType.name;
+    _enqueue(() => _db.cartDao.clearCart(storeId: storeId));
     _cartCache.clear();
   }
 
@@ -162,7 +171,9 @@ class DriftStoreService implements StoreService {
     required String customerPhone,
     String? customerEmail,
     required String deliveryAddress,
+    String paymentMethod = 'cod',
   }) {
+    final storeId = _activeStoreType.name;
     final orderId = 'ORD-${DateTime.now().microsecondsSinceEpoch}';
     final total = cartTotal;
     final now = DateTime.now();
@@ -177,33 +188,37 @@ class DriftStoreService implements StoreService {
       items: itemsSnapshot,
       totalAmount: total,
       status: OrderStatus.pending,
+      paymentMethod: paymentMethod,
       createdAt: now,
     );
 
-    _enqueue(() async {
-      await _db.orderDao.insertOrder(OrdersTableCompanion(
-        id: Value(orderId),
-        customerName: Value(customerName),
-        customerPhone: Value(customerPhone),
-        customerEmail: Value(customerEmail),
-        deliveryAddress: Value(deliveryAddress),
-        totalAmount: Value(total),
-        status: const Value('pending'),
-        createdAt: Value(now),
-      ));
-      for (final item in itemsSnapshot) {
-        await _db.orderDao.insertOrderItem(OrderItemsTableCompanion(
-          orderId: Value(orderId),
-          productId: Value(item.product.id),
-          productName: Value(item.product.name),
-          productPrice: Value(item.product.price),
-          quantity: Value(item.quantity),
-        ));
-      }
-    });
+    _enqueue(() => _db.transaction(() async {
+          await _db.orderDao.insertOrder(OrdersTableCompanion(
+            id: Value(orderId),
+            storeId: Value(storeId),
+            customerName: Value(customerName),
+            customerPhone: Value(customerPhone),
+            customerEmail: Value(customerEmail),
+            deliveryAddress: Value(deliveryAddress),
+            totalAmount: Value(total),
+            status: const Value('pending'),
+            paymentMethod: Value(paymentMethod),
+            createdAt: Value(now),
+          ));
+          for (final item in itemsSnapshot) {
+            await _db.orderDao.insertOrderItem(OrderItemsTableCompanion(
+              orderId: Value(orderId),
+              productId: Value(item.product.id),
+              productName: Value(item.product.name),
+              productPrice: Value(item.product.price),
+              quantity: Value(item.quantity),
+            ));
+          }
+          await _db.cartDao.clearCart(storeId: storeId);
+        }));
 
     _orders = [order, ..._orders];
-    clearCart();
+    _cartCache.clear();
     return order;
   }
 
@@ -271,6 +286,7 @@ class DriftStoreService implements StoreService {
       items: items,
       totalAmount: row.totalAmount,
       status: _parseStatus(row.status),
+      paymentMethod: row.paymentMethod,
       createdAt: row.createdAt,
     );
   }

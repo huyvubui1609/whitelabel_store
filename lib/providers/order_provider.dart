@@ -18,6 +18,7 @@ class OrdersNotifier extends _$OrdersNotifier {
     required String customerPhone,
     String? customerEmail,
     required String deliveryAddress,
+    String paymentMethod = 'cod',
   }) {
     final service = ref.read(storeServiceProvider);
     final order = service.createOrder(
@@ -25,6 +26,7 @@ class OrdersNotifier extends _$OrdersNotifier {
       customerPhone: customerPhone,
       customerEmail: customerEmail,
       deliveryAddress: deliveryAddress,
+      paymentMethod: paymentMethod,
     );
     state = [...service.orders];
     ref.invalidate(cartNotifierProvider);

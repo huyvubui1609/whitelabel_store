@@ -9,23 +9,11 @@ part 'product_dao.g.dart';
 class ProductDao extends DatabaseAccessor<AppDatabase> with _$ProductDaoMixin {
   ProductDao(super.db);
 
-  Future<List<ProductsTableData>> getProducts({
-    String? storeId,
-    String? categoryId,
-    String? query,
-  }) {
-    var stmt = select(productsTable);
-    stmt = stmt
-      ..where((p) {
-        Expression<bool> filter = const Constant(true);
-        if (storeId != null) filter = filter & p.storeId.equals(storeId);
-        if (categoryId != null) filter = filter & p.categoryId.equals(categoryId);
-        if (query != null && query.isNotEmpty) {
-          filter = filter &
-              (p.name.contains(query) | p.description.contains(query));
-        }
-        return filter;
-      });
+  Future<List<ProductsTableData>> getProducts({String? storeId}) {
+    final stmt = select(productsTable);
+    if (storeId != null) {
+      stmt.where((p) => p.storeId.equals(storeId));
+    }
     return stmt.get();
   }
 
@@ -54,12 +42,5 @@ class ProductDao extends DatabaseAccessor<AppDatabase> with _$ProductDaoMixin {
     }
     final count = await stmt.getSingle();
     return (count.read(productsTable.id.count()) ?? 0) > 0;
-  }
-
-  Future<bool> hasCategories() async {
-    final count = await (selectOnly(categoriesTable)
-          ..addColumns([categoriesTable.id.count()]))
-        .getSingle();
-    return (count.read(categoriesTable.id.count()) ?? 0) > 0;
   }
 }

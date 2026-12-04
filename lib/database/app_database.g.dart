@@ -891,6 +891,18 @@ class $CartItemsTableTable extends CartItemsTable
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
+  static const VerificationMeta _storeIdMeta = const VerificationMeta(
+    'storeId',
+  );
+  @override
+  late final GeneratedColumn<String> storeId = GeneratedColumn<String>(
+    'store_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('default'),
+  );
   static const VerificationMeta _productIdMeta = const VerificationMeta(
     'productId',
   );
@@ -927,7 +939,13 @@ class $CartItemsTableTable extends CartItemsTable
     defaultValue: currentDateAndTime,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, productId, quantity, addedAt];
+  List<GeneratedColumn> get $columns => [
+    id,
+    storeId,
+    productId,
+    quantity,
+    addedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -942,6 +960,12 @@ class $CartItemsTableTable extends CartItemsTable
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('store_id')) {
+      context.handle(
+        _storeIdMeta,
+        storeId.isAcceptableOrUnknown(data['store_id']!, _storeIdMeta),
+      );
     }
     if (data.containsKey('product_id')) {
       context.handle(
@@ -976,6 +1000,10 @@ class $CartItemsTableTable extends CartItemsTable
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
+      storeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_id'],
+      )!,
       productId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}product_id'],
@@ -1000,11 +1028,13 @@ class $CartItemsTableTable extends CartItemsTable
 class CartItemsTableData extends DataClass
     implements Insertable<CartItemsTableData> {
   final int id;
+  final String storeId;
   final String productId;
   final int quantity;
   final DateTime addedAt;
   const CartItemsTableData({
     required this.id,
+    required this.storeId,
     required this.productId,
     required this.quantity,
     required this.addedAt,
@@ -1013,6 +1043,7 @@ class CartItemsTableData extends DataClass
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['store_id'] = Variable<String>(storeId);
     map['product_id'] = Variable<String>(productId);
     map['quantity'] = Variable<int>(quantity);
     map['added_at'] = Variable<DateTime>(addedAt);
@@ -1022,6 +1053,7 @@ class CartItemsTableData extends DataClass
   CartItemsTableCompanion toCompanion(bool nullToAbsent) {
     return CartItemsTableCompanion(
       id: Value(id),
+      storeId: Value(storeId),
       productId: Value(productId),
       quantity: Value(quantity),
       addedAt: Value(addedAt),
@@ -1035,6 +1067,7 @@ class CartItemsTableData extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return CartItemsTableData(
       id: serializer.fromJson<int>(json['id']),
+      storeId: serializer.fromJson<String>(json['storeId']),
       productId: serializer.fromJson<String>(json['productId']),
       quantity: serializer.fromJson<int>(json['quantity']),
       addedAt: serializer.fromJson<DateTime>(json['addedAt']),
@@ -1045,6 +1078,7 @@ class CartItemsTableData extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'storeId': serializer.toJson<String>(storeId),
       'productId': serializer.toJson<String>(productId),
       'quantity': serializer.toJson<int>(quantity),
       'addedAt': serializer.toJson<DateTime>(addedAt),
@@ -1053,11 +1087,13 @@ class CartItemsTableData extends DataClass
 
   CartItemsTableData copyWith({
     int? id,
+    String? storeId,
     String? productId,
     int? quantity,
     DateTime? addedAt,
   }) => CartItemsTableData(
     id: id ?? this.id,
+    storeId: storeId ?? this.storeId,
     productId: productId ?? this.productId,
     quantity: quantity ?? this.quantity,
     addedAt: addedAt ?? this.addedAt,
@@ -1065,6 +1101,7 @@ class CartItemsTableData extends DataClass
   CartItemsTableData copyWithCompanion(CartItemsTableCompanion data) {
     return CartItemsTableData(
       id: data.id.present ? data.id.value : this.id,
+      storeId: data.storeId.present ? data.storeId.value : this.storeId,
       productId: data.productId.present ? data.productId.value : this.productId,
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
       addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
@@ -1075,6 +1112,7 @@ class CartItemsTableData extends DataClass
   String toString() {
     return (StringBuffer('CartItemsTableData(')
           ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
           ..write('productId: $productId, ')
           ..write('quantity: $quantity, ')
           ..write('addedAt: $addedAt')
@@ -1083,12 +1121,13 @@ class CartItemsTableData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(id, productId, quantity, addedAt);
+  int get hashCode => Object.hash(id, storeId, productId, quantity, addedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is CartItemsTableData &&
           other.id == this.id &&
+          other.storeId == this.storeId &&
           other.productId == this.productId &&
           other.quantity == this.quantity &&
           other.addedAt == this.addedAt);
@@ -1096,29 +1135,34 @@ class CartItemsTableData extends DataClass
 
 class CartItemsTableCompanion extends UpdateCompanion<CartItemsTableData> {
   final Value<int> id;
+  final Value<String> storeId;
   final Value<String> productId;
   final Value<int> quantity;
   final Value<DateTime> addedAt;
   const CartItemsTableCompanion({
     this.id = const Value.absent(),
+    this.storeId = const Value.absent(),
     this.productId = const Value.absent(),
     this.quantity = const Value.absent(),
     this.addedAt = const Value.absent(),
   });
   CartItemsTableCompanion.insert({
     this.id = const Value.absent(),
+    this.storeId = const Value.absent(),
     required String productId,
     this.quantity = const Value.absent(),
     this.addedAt = const Value.absent(),
   }) : productId = Value(productId);
   static Insertable<CartItemsTableData> custom({
     Expression<int>? id,
+    Expression<String>? storeId,
     Expression<String>? productId,
     Expression<int>? quantity,
     Expression<DateTime>? addedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (storeId != null) 'store_id': storeId,
       if (productId != null) 'product_id': productId,
       if (quantity != null) 'quantity': quantity,
       if (addedAt != null) 'added_at': addedAt,
@@ -1127,12 +1171,14 @@ class CartItemsTableCompanion extends UpdateCompanion<CartItemsTableData> {
 
   CartItemsTableCompanion copyWith({
     Value<int>? id,
+    Value<String>? storeId,
     Value<String>? productId,
     Value<int>? quantity,
     Value<DateTime>? addedAt,
   }) {
     return CartItemsTableCompanion(
       id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
       productId: productId ?? this.productId,
       quantity: quantity ?? this.quantity,
       addedAt: addedAt ?? this.addedAt,
@@ -1144,6 +1190,9 @@ class CartItemsTableCompanion extends UpdateCompanion<CartItemsTableData> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (storeId.present) {
+      map['store_id'] = Variable<String>(storeId.value);
     }
     if (productId.present) {
       map['product_id'] = Variable<String>(productId.value);
@@ -1161,6 +1210,7 @@ class CartItemsTableCompanion extends UpdateCompanion<CartItemsTableData> {
   String toString() {
     return (StringBuffer('CartItemsTableCompanion(')
           ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
           ..write('productId: $productId, ')
           ..write('quantity: $quantity, ')
           ..write('addedAt: $addedAt')
@@ -1183,6 +1233,18 @@ class $OrdersTableTable extends OrdersTable
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _storeIdMeta = const VerificationMeta(
+    'storeId',
+  );
+  @override
+  late final GeneratedColumn<String> storeId = GeneratedColumn<String>(
+    'store_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('default'),
   );
   static const VerificationMeta _customerNameMeta = const VerificationMeta(
     'customerName',
@@ -1276,6 +1338,7 @@ class $OrdersTableTable extends OrdersTable
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    storeId,
     customerName,
     customerPhone,
     customerEmail,
@@ -1301,6 +1364,12 @@ class $OrdersTableTable extends OrdersTable
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
+    }
+    if (data.containsKey('store_id')) {
+      context.handle(
+        _storeIdMeta,
+        storeId.isAcceptableOrUnknown(data['store_id']!, _storeIdMeta),
+      );
     }
     if (data.containsKey('customer_name')) {
       context.handle(
@@ -1389,6 +1458,10 @@ class $OrdersTableTable extends OrdersTable
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
+      storeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_id'],
+      )!,
       customerName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}customer_name'],
@@ -1432,6 +1505,7 @@ class $OrdersTableTable extends OrdersTable
 
 class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
   final String id;
+  final String storeId;
   final String customerName;
   final String customerPhone;
   final String? customerEmail;
@@ -1442,6 +1516,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
   final DateTime createdAt;
   const OrdersTableData({
     required this.id,
+    required this.storeId,
     required this.customerName,
     required this.customerPhone,
     this.customerEmail,
@@ -1455,6 +1530,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
+    map['store_id'] = Variable<String>(storeId);
     map['customer_name'] = Variable<String>(customerName);
     map['customer_phone'] = Variable<String>(customerPhone);
     if (!nullToAbsent || customerEmail != null) {
@@ -1471,6 +1547,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
   OrdersTableCompanion toCompanion(bool nullToAbsent) {
     return OrdersTableCompanion(
       id: Value(id),
+      storeId: Value(storeId),
       customerName: Value(customerName),
       customerPhone: Value(customerPhone),
       customerEmail: customerEmail == null && nullToAbsent
@@ -1491,6 +1568,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return OrdersTableData(
       id: serializer.fromJson<String>(json['id']),
+      storeId: serializer.fromJson<String>(json['storeId']),
       customerName: serializer.fromJson<String>(json['customerName']),
       customerPhone: serializer.fromJson<String>(json['customerPhone']),
       customerEmail: serializer.fromJson<String?>(json['customerEmail']),
@@ -1506,6 +1584,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
+      'storeId': serializer.toJson<String>(storeId),
       'customerName': serializer.toJson<String>(customerName),
       'customerPhone': serializer.toJson<String>(customerPhone),
       'customerEmail': serializer.toJson<String?>(customerEmail),
@@ -1519,6 +1598,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
 
   OrdersTableData copyWith({
     String? id,
+    String? storeId,
     String? customerName,
     String? customerPhone,
     Value<String?> customerEmail = const Value.absent(),
@@ -1529,6 +1609,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
     DateTime? createdAt,
   }) => OrdersTableData(
     id: id ?? this.id,
+    storeId: storeId ?? this.storeId,
     customerName: customerName ?? this.customerName,
     customerPhone: customerPhone ?? this.customerPhone,
     customerEmail: customerEmail.present
@@ -1543,6 +1624,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
   OrdersTableData copyWithCompanion(OrdersTableCompanion data) {
     return OrdersTableData(
       id: data.id.present ? data.id.value : this.id,
+      storeId: data.storeId.present ? data.storeId.value : this.storeId,
       customerName: data.customerName.present
           ? data.customerName.value
           : this.customerName,
@@ -1570,6 +1652,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
   String toString() {
     return (StringBuffer('OrdersTableData(')
           ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
           ..write('customerName: $customerName, ')
           ..write('customerPhone: $customerPhone, ')
           ..write('customerEmail: $customerEmail, ')
@@ -1585,6 +1668,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
   @override
   int get hashCode => Object.hash(
     id,
+    storeId,
     customerName,
     customerPhone,
     customerEmail,
@@ -1599,6 +1683,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
       identical(this, other) ||
       (other is OrdersTableData &&
           other.id == this.id &&
+          other.storeId == this.storeId &&
           other.customerName == this.customerName &&
           other.customerPhone == this.customerPhone &&
           other.customerEmail == this.customerEmail &&
@@ -1611,6 +1696,7 @@ class OrdersTableData extends DataClass implements Insertable<OrdersTableData> {
 
 class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
   final Value<String> id;
+  final Value<String> storeId;
   final Value<String> customerName;
   final Value<String> customerPhone;
   final Value<String?> customerEmail;
@@ -1622,6 +1708,7 @@ class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
   final Value<int> rowid;
   const OrdersTableCompanion({
     this.id = const Value.absent(),
+    this.storeId = const Value.absent(),
     this.customerName = const Value.absent(),
     this.customerPhone = const Value.absent(),
     this.customerEmail = const Value.absent(),
@@ -1634,6 +1721,7 @@ class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
   });
   OrdersTableCompanion.insert({
     required String id,
+    this.storeId = const Value.absent(),
     required String customerName,
     required String customerPhone,
     this.customerEmail = const Value.absent(),
@@ -1650,6 +1738,7 @@ class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
        totalAmount = Value(totalAmount);
   static Insertable<OrdersTableData> custom({
     Expression<String>? id,
+    Expression<String>? storeId,
     Expression<String>? customerName,
     Expression<String>? customerPhone,
     Expression<String>? customerEmail,
@@ -1662,6 +1751,7 @@ class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (storeId != null) 'store_id': storeId,
       if (customerName != null) 'customer_name': customerName,
       if (customerPhone != null) 'customer_phone': customerPhone,
       if (customerEmail != null) 'customer_email': customerEmail,
@@ -1676,6 +1766,7 @@ class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
 
   OrdersTableCompanion copyWith({
     Value<String>? id,
+    Value<String>? storeId,
     Value<String>? customerName,
     Value<String>? customerPhone,
     Value<String?>? customerEmail,
@@ -1688,6 +1779,7 @@ class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
   }) {
     return OrdersTableCompanion(
       id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
       customerName: customerName ?? this.customerName,
       customerPhone: customerPhone ?? this.customerPhone,
       customerEmail: customerEmail ?? this.customerEmail,
@@ -1705,6 +1797,9 @@ class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
+    }
+    if (storeId.present) {
+      map['store_id'] = Variable<String>(storeId.value);
     }
     if (customerName.present) {
       map['customer_name'] = Variable<String>(customerName.value);
@@ -1740,6 +1835,7 @@ class OrdersTableCompanion extends UpdateCompanion<OrdersTableData> {
   String toString() {
     return (StringBuffer('OrdersTableCompanion(')
           ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
           ..write('customerName: $customerName, ')
           ..write('customerPhone: $customerPhone, ')
           ..write('customerEmail: $customerEmail, ')
@@ -2676,6 +2772,7 @@ typedef $$CategoriesTableTableProcessedTableManager =
 typedef $$CartItemsTableTableCreateCompanionBuilder =
     CartItemsTableCompanion Function({
       Value<int> id,
+      Value<String> storeId,
       required String productId,
       Value<int> quantity,
       Value<DateTime> addedAt,
@@ -2683,6 +2780,7 @@ typedef $$CartItemsTableTableCreateCompanionBuilder =
 typedef $$CartItemsTableTableUpdateCompanionBuilder =
     CartItemsTableCompanion Function({
       Value<int> id,
+      Value<String> storeId,
       Value<String> productId,
       Value<int> quantity,
       Value<DateTime> addedAt,
@@ -2699,6 +2797,11 @@ class $$CartItemsTableTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get storeId => $composableBuilder(
+    column: $table.storeId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2732,6 +2835,11 @@ class $$CartItemsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get storeId => $composableBuilder(
+    column: $table.storeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get productId => $composableBuilder(
     column: $table.productId,
     builder: (column) => ColumnOrderings(column),
@@ -2759,6 +2867,9 @@ class $$CartItemsTableTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get storeId =>
+      $composableBuilder(column: $table.storeId, builder: (column) => column);
 
   GeneratedColumn<String> get productId =>
       $composableBuilder(column: $table.productId, builder: (column) => column);
@@ -2808,11 +2919,13 @@ class $$CartItemsTableTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String> storeId = const Value.absent(),
                 Value<String> productId = const Value.absent(),
                 Value<int> quantity = const Value.absent(),
                 Value<DateTime> addedAt = const Value.absent(),
               }) => CartItemsTableCompanion(
                 id: id,
+                storeId: storeId,
                 productId: productId,
                 quantity: quantity,
                 addedAt: addedAt,
@@ -2820,11 +2933,13 @@ class $$CartItemsTableTableTableManager
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String> storeId = const Value.absent(),
                 required String productId,
                 Value<int> quantity = const Value.absent(),
                 Value<DateTime> addedAt = const Value.absent(),
               }) => CartItemsTableCompanion.insert(
                 id: id,
+                storeId: storeId,
                 productId: productId,
                 quantity: quantity,
                 addedAt: addedAt,
@@ -2857,6 +2972,7 @@ typedef $$CartItemsTableTableProcessedTableManager =
 typedef $$OrdersTableTableCreateCompanionBuilder =
     OrdersTableCompanion Function({
       required String id,
+      Value<String> storeId,
       required String customerName,
       required String customerPhone,
       Value<String?> customerEmail,
@@ -2870,6 +2986,7 @@ typedef $$OrdersTableTableCreateCompanionBuilder =
 typedef $$OrdersTableTableUpdateCompanionBuilder =
     OrdersTableCompanion Function({
       Value<String> id,
+      Value<String> storeId,
       Value<String> customerName,
       Value<String> customerPhone,
       Value<String?> customerEmail,
@@ -2920,6 +3037,11 @@ class $$OrdersTableTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get storeId => $composableBuilder(
+    column: $table.storeId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3003,6 +3125,11 @@ class $$OrdersTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get storeId => $composableBuilder(
+    column: $table.storeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get customerName => $composableBuilder(
     column: $table.customerName,
     builder: (column) => ColumnOrderings(column),
@@ -3055,6 +3182,9 @@ class $$OrdersTableTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get storeId =>
+      $composableBuilder(column: $table.storeId, builder: (column) => column);
 
   GeneratedColumn<String> get customerName => $composableBuilder(
     column: $table.customerName,
@@ -3147,6 +3277,7 @@ class $$OrdersTableTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
+                Value<String> storeId = const Value.absent(),
                 Value<String> customerName = const Value.absent(),
                 Value<String> customerPhone = const Value.absent(),
                 Value<String?> customerEmail = const Value.absent(),
@@ -3158,6 +3289,7 @@ class $$OrdersTableTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => OrdersTableCompanion(
                 id: id,
+                storeId: storeId,
                 customerName: customerName,
                 customerPhone: customerPhone,
                 customerEmail: customerEmail,
@@ -3171,6 +3303,7 @@ class $$OrdersTableTableTableManager
           createCompanionCallback:
               ({
                 required String id,
+                Value<String> storeId = const Value.absent(),
                 required String customerName,
                 required String customerPhone,
                 Value<String?> customerEmail = const Value.absent(),
@@ -3182,6 +3315,7 @@ class $$OrdersTableTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => OrdersTableCompanion.insert(
                 id: id,
+                storeId: storeId,
                 customerName: customerName,
                 customerPhone: customerPhone,
                 customerEmail: customerEmail,

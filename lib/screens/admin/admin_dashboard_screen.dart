@@ -378,76 +378,20 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   }
 
   void _showAddProductDialog(StoreConfig config) {
-    final nameController = TextEditingController();
-    final priceController = TextEditingController();
-    final descController = TextEditingController();
-
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Thêm sản phẩm mới'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(
-                    labelText: 'Tên sản phẩm', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: priceController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Giá bán (${config.currencySymbol})',
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                    labelText: 'Mô tả tóm tắt', border: OutlineInputBorder()),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final name = nameController.text.trim();
-              final price = double.tryParse(priceController.text) ?? 0.0;
-              if (name.isNotEmpty && price > 0) {
-                final categories = ref.read(categoriesProvider);
-                final newProduct = Product(
-                  id: 'p_${DateTime.now().millisecondsSinceEpoch}',
-                  name: name,
-                  price: price,
-                  imageUrl:
-                      'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500',
-                  description: descController.text.trim(),
-                  categoryId: categories.isNotEmpty
-                      ? categories.first.id
-                      : 'c_default',
-                );
-                ref.read(storeServiceProvider).addProduct(newProduct);
-                ref.invalidate(productsProvider);
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Đã thêm sản phẩm $name!')),
-                );
-              }
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
+      builder: (ctx) => _AddProductDialog(
+        currencySymbol: config.currencySymbol,
+        defaultCategoryId: ref.read(categoriesProvider).isNotEmpty
+            ? ref.read(categoriesProvider).first.id
+            : 'c_default',
+        onSave: (newProduct) {
+          ref.read(storeServiceProvider).addProduct(newProduct);
+          ref.invalidate(productsProvider);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Đã thêm sản phẩm ${newProduct.name}!')),
+          );
+        },
       ),
     );
   }
@@ -564,5 +508,107 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       case OrderStatus.cancelled:
         return 'Đã hủy';
     }
+  }
+}
+
+class _AddProductDialog extends StatefulWidget {
+  final String currencySymbol;
+  final String defaultCategoryId;
+  final ValueChanged<Product> onSave;
+
+  const _AddProductDialog({
+    required this.currencySymbol,
+    required this.defaultCategoryId,
+    required this.onSave,
+  });
+
+  @override
+  State<_AddProductDialog> createState() => _AddProductDialogState();
+}
+
+class _AddProductDialogState extends State<_AddProductDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _priceController = TextEditingController();
+  final _descController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _priceController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Thêm sản phẩm mới'),
+      content: SizedBox(
+        width: 400,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                    labelText: 'Tên sản phẩm', border: OutlineInputBorder()),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Vui lòng nhập tên sản phẩm'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _priceController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Giá bán (${widget.currencySymbol})',
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (v) {
+                  final price = double.tryParse(v?.trim() ?? '');
+                  if (price == null || price <= 0) {
+                    return 'Vui lòng nhập giá hợp lệ (> 0)';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _descController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                    labelText: 'Mô tả tóm tắt', border: OutlineInputBorder()),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            final newProduct = Product(
+              id: 'p_${DateTime.now().microsecondsSinceEpoch}',
+              name: _nameController.text.trim(),
+              price: double.parse(_priceController.text.trim()),
+              imageUrl:
+                  'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500',
+              description: _descController.text.trim(),
+              categoryId: widget.defaultCategoryId,
+            );
+            widget.onSave(newProduct);
+            Navigator.pop(context);
+          },
+          child: const Text('Lưu'),
+        ),
+      ],
+    );
   }
 }

@@ -78,7 +78,4 @@ class StoreConfig {
     primaryColor: Color(0xFF212121),
     secondaryColor: Color(0xFF757575),
   );
-
-  // Cấu hình hiện tại đang kích hoạt (có thể switch linh hoạt)
-  static StoreConfig active = sweetStore;
 }

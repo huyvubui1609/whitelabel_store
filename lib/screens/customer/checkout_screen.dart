@@ -51,6 +51,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           customerPhone: _phoneController.text.trim(),
           customerEmail: _emailController.text.trim(),
           deliveryAddress: _addressController.text.trim(),
+          paymentMethod: _paymentMethod,
         );
 
     setState(() => _isSubmitting = false);

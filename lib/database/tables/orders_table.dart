@@ -5,6 +5,7 @@ class OrdersTable extends Table {
   String get tableName => 'orders';
 
   TextColumn get id => text()();
+  TextColumn get storeId => text().withDefault(const Constant('default'))();
   TextColumn get customerName => text()();
   TextColumn get customerPhone => text()();
   TextColumn get customerEmail => text().nullable()();

@@ -33,6 +33,7 @@ abstract class StoreService {
     required String customerPhone,
     String? customerEmail,
     required String deliveryAddress,
+    String paymentMethod = 'cod',
   });
   void updateOrderStatus(String orderId, OrderStatus status);
 }

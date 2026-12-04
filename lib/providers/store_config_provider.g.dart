@@ -6,7 +6,7 @@ part of 'store_config_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$activeStoreConfigHash() => r'599a1d3d9f180578365cdd3f6ecf87970345ba86';
+String _$activeStoreConfigHash() => r'b9af4b28d98a11c692ac21e858b7bb09da4d13bd';
 
 /// See also [ActiveStoreConfig].
 @ProviderFor(ActiveStoreConfig)

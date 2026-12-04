@@ -9,15 +9,17 @@ part 'order_dao.g.dart';
 class OrderDao extends DatabaseAccessor<AppDatabase> with _$OrderDaoMixin {
   OrderDao(super.db);
 
-  Future<List<OrdersTableData>> getAllOrders() =>
-      (select(ordersTable)
-            ..orderBy([(o) => OrderingTerm.desc(o.createdAt)]))
-          .get();
+  Future<List<OrdersTableData>> getAllOrders({String? storeId}) {
+    final stmt = select(ordersTable)
+      ..orderBy([(o) => OrderingTerm.desc(o.createdAt)]);
+    if (storeId != null) {
+      stmt.where((o) => o.storeId.equals(storeId));
+    }
+    return stmt.get();
+  }
 
-  Future<List<OrderItemsTableData>> getOrderItems(String orderId) =>
-      (select(orderItemsTable)
-            ..where((i) => i.orderId.equals(orderId)))
-          .get();
+  Future<List<OrderItemsTableData>> getAllOrderItems() =>
+      select(orderItemsTable).get();
 
   Future<void> insertOrder(OrdersTableCompanion order) =>
       into(ordersTable).insert(order);

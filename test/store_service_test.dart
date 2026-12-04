@@ -157,9 +157,11 @@ void main() {
         customerPhone: '0909998887',
         customerEmail: 'd@example.com',
         deliveryAddress: '100 Pasteur, Q.1',
+        paymentMethod: 'bank_transfer',
       );
 
       expect(order.totalAmount, product.price * 3);
+      expect(order.paymentMethod, 'bank_transfer');
       expect(service.cart.isEmpty, isTrue);
 
       await service.flush();
@@ -170,7 +172,77 @@ void main() {
       expect(reloadedService.cart.isEmpty, isTrue);
       expect(reloadedService.orders.length, 1);
       expect(reloadedService.orders.first.id, order.id);
+      expect(reloadedService.orders.first.paymentMethod, 'bank_transfer');
       expect(reloadedService.orders.first.items.first.quantity, 3);
+    });
+
+    test('Persists product CRUD and order status updates across restarts',
+        () async {
+      const custom = Product(
+        id: 'custom_1',
+        name: 'Bánh Bông Lan',
+        price: 55000,
+        imageUrl: 'https://example.com/a.jpg',
+        description: 'Mềm mịn',
+        categoryId: 'c_banh',
+      );
+      service.addProduct(custom);
+      service.updateProduct(const Product(
+        id: 'custom_1',
+        name: 'Bánh Bông Lan Trứng Muối',
+        price: 65000,
+        imageUrl: 'https://example.com/a.jpg',
+        description: 'Mềm mịn',
+        categoryId: 'c_banh',
+      ));
+
+      service.addToCart(custom, quantity: 1);
+      final order = service.createOrder(
+        customerName: 'Trần Văn E',
+        customerPhone: '0901112223',
+        deliveryAddress: '12 Nguyễn Trãi',
+      );
+      service.updateOrderStatus(order.id, OrderStatus.shipping);
+      await service.flush();
+
+      final reloaded = DriftStoreService(db);
+      await reloaded.ensureInitialized(StoreType.bakery);
+
+      final persistedProduct =
+          reloaded.products.firstWhere((p) => p.id == 'custom_1');
+      expect(persistedProduct.name, 'Bánh Bông Lan Trứng Muối');
+      expect(persistedProduct.price, 65000);
+      expect(
+        reloaded.orders.firstWhere((o) => o.id == order.id).status,
+        OrderStatus.shipping,
+      );
+
+      reloaded.deleteProduct('custom_1');
+      await reloaded.flush();
+      final afterDelete = DriftStoreService(db);
+      await afterDelete.ensureInitialized(StoreType.bakery);
+      expect(afterDelete.products.any((p) => p.id == 'custom_1'), isFalse);
+    });
+
+    test('Isolates cart and orders by storeId when switching stores',
+        () async {
+      service.addToCart(service.products.first, quantity: 1);
+      service.createOrder(
+        customerName: 'Bakery Buyer',
+        customerPhone: '0901234567',
+        deliveryAddress: '1 Lê Lợi',
+      );
+      service.addToCart(service.products.last, quantity: 2);
+      await service.flush();
+
+      await service.ensureInitialized(StoreType.coffee);
+      expect(service.cart, isEmpty);
+      expect(service.orders, isEmpty);
+
+      await service.ensureInitialized(StoreType.bakery);
+      expect(service.cart.length, 1);
+      expect(service.orders.length, 1);
+      expect(service.orders.first.customerName, 'Bakery Buyer');
     });
   });
 }

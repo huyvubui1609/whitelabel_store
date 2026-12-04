@@ -29,6 +29,7 @@ class Order {
   final List<CartItem> items;
   final double totalAmount;
   final OrderStatus status;
+  final String paymentMethod;
   final DateTime createdAt;
 
   const Order({
@@ -40,6 +41,7 @@ class Order {
     required this.items,
     required this.totalAmount,
     this.status = OrderStatus.pending,
+    this.paymentMethod = 'cod',
     required this.createdAt,
   });
 }

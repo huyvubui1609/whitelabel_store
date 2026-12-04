@@ -216,6 +216,7 @@ class MockStoreService implements StoreService {
     required String customerPhone,
     String? customerEmail,
     required String deliveryAddress,
+    String paymentMethod = 'cod',
   }) {
     final order = Order(
       id: 'ORD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
@@ -226,6 +227,7 @@ class MockStoreService implements StoreService {
       items: List.from(_cart),
       totalAmount: cartTotal,
       status: OrderStatus.pending,
+      paymentMethod: paymentMethod,
       createdAt: DateTime.now(),
     );
     _orders.insert(0, order);
