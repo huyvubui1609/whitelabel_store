@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/store_config.dart';
 import '../../config/supabase_config.dart';
 import '../../providers/store_config_provider.dart';
+import '../../services/supabase_store_service.dart';
 import 'admin_dashboard_screen.dart';
 
 class StoreSetupScreen extends ConsumerStatefulWidget {
@@ -51,16 +52,24 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
     if (SupabaseConfig.isConfigured) {
       final user = Supabase.instance.client.auth.currentUser;
       if (user != null) {
-        await Supabase.instance.client.from('stores').insert({
-          'owner_id': user.id,
-          'name': newConfig.storeName,
-          'slogan': newConfig.slogan,
-          'currency_symbol': newConfig.currencySymbol,
-          'primary_color_hex': newConfig.primaryColorHex,
-          'hotline': newConfig.hotline,
-          'address': newConfig.address,
-          'store_type': _storeType.name,
-        });
+        final inserted = await Supabase.instance.client
+            .from('stores')
+            .insert({
+              'owner_id': user.id,
+              'name': newConfig.storeName,
+              'slogan': newConfig.slogan,
+              'currency_symbol': newConfig.currencySymbol,
+              'primary_color_hex': newConfig.primaryColorHex,
+              'hotline': newConfig.hotline,
+              'address': newConfig.address,
+              'store_type': _storeType.name,
+            })
+            .select('id')
+            .single();
+        final service = ref.read(storeServiceProvider);
+        if (service is SupabaseStoreService) {
+          service.activeStoreId = inserted['id'] as String?;
+        }
       }
     }
 

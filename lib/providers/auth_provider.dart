@@ -108,6 +108,14 @@ class MerchantAuth extends _$MerchantAuth {
         password: password,
       );
       final user = res.user;
+      if (user != null && res.session == null) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'Đã tạo tài khoản. Vui lòng xác nhận email trước khi đăng nhập.',
+        );
+        return false;
+      }
       state = MerchantAuthState(userId: user?.id, email: user?.email);
       return user != null;
     } on AuthException catch (e) {

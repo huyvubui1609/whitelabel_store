@@ -3,6 +3,7 @@ import '../config/store_config.dart';
 import '../database/app_database.dart';
 import '../services/drift_store_service.dart';
 import '../services/store_service.dart';
+import '../services/supabase_store_service.dart';
 import 'cart_provider.dart';
 import 'catalog_provider.dart';
 import 'order_provider.dart';
@@ -29,7 +30,9 @@ class ActiveStoreConfig extends _$ActiveStoreConfig {
 
   Future<void> switchStore(StoreConfig config) async {
     final service = ref.read(storeServiceProvider);
-    if (service is DriftStoreService) {
+    if (service is SupabaseStoreService) {
+      await service.syncFromCloud(storeType: config.storeType);
+    } else if (service is DriftStoreService) {
       await service.ensureInitialized(config.storeType);
     } else {
       service.loadSampleDataFor(config.storeType);

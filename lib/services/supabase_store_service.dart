@@ -42,8 +42,14 @@ class SupabaseStoreService implements StoreService {
   @override
   double get cartTotal => _localFallback.cartTotal;
 
+  static final _uuidRegex = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+    caseSensitive: false,
+  );
+
   @override
   void loadSampleDataFor(StoreType storeType) {
+    _cloudSynced = false;
     _localFallback.loadSampleDataFor(storeType);
   }
 
@@ -126,8 +132,10 @@ class SupabaseStoreService implements StoreService {
     final sid = activeStoreId;
     if (sid != null) {
       _client.from('products').insert({
+        if (_uuidRegex.hasMatch(product.id)) 'id': product.id,
         'store_id': sid,
-        'category_id': product.categoryId,
+        'category_id':
+            _uuidRegex.hasMatch(product.categoryId) ? product.categoryId : null,
         'name': product.name,
         'description': product.description,
         'price': product.price,
@@ -148,18 +156,21 @@ class SupabaseStoreService implements StoreService {
         _products = next;
       }
     }
-    _client
-        .from('products')
-        .update({
-          'name': product.name,
-          'description': product.description,
-          'price': product.price,
-          'image_url': product.imageUrl,
-          'category_id': product.categoryId,
-          'is_available': product.isAvailable,
-        })
-        .eq('id', product.id)
-        .catchError((_) {});
+    if (_uuidRegex.hasMatch(product.id)) {
+      _client
+          .from('products')
+          .update({
+            'name': product.name,
+            'description': product.description,
+            'price': product.price,
+            'image_url': product.imageUrl,
+            if (_uuidRegex.hasMatch(product.categoryId))
+              'category_id': product.categoryId,
+            'is_available': product.isAvailable,
+          })
+          .eq('id', product.id)
+          .catchError((_) {});
+    }
   }
 
   @override
@@ -168,7 +179,9 @@ class SupabaseStoreService implements StoreService {
     if (_cloudSynced) {
       _products = _products.where((p) => p.id != id).toList();
     }
-    _client.from('products').delete().eq('id', id).catchError((_) {});
+    if (_uuidRegex.hasMatch(id)) {
+      _client.from('products').delete().eq('id', id).catchError((_) {});
+    }
   }
 
   // --- Order operations ---
@@ -257,11 +270,13 @@ class SupabaseStoreService implements StoreService {
         _orders = next;
       }
     }
-    _client
-        .from('orders')
-        .update({'status': status.name})
-        .eq('id', orderId)
-        .catchError((_) {});
+    if (_uuidRegex.hasMatch(orderId)) {
+      _client
+          .from('orders')
+          .update({'status': status.name})
+          .eq('id', orderId)
+          .catchError((_) {});
+    }
   }
 
   // --- Storage: upload product image ---
