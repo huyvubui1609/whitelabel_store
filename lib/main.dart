@@ -2,12 +2,18 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/store_config.dart';
+import 'config/supabase_config.dart';
 import 'database/app_database.dart';
+import 'providers/auth_provider.dart';
 import 'providers/store_config_provider.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
+import 'screens/admin/merchant_login_screen.dart';
 import 'screens/customer/store_home_screen.dart';
 import 'services/drift_store_service.dart';
+import 'services/store_service.dart';
+import 'services/supabase_store_service.dart';
 
 /// Desktop platforms (macOS & Windows) exclusively operate as Admin / Merchant consoles.
 bool get isDesktopPlatform =>
@@ -16,8 +22,22 @@ bool get isDesktopPlatform =>
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final db = AppDatabase();
-  final storeService = DriftStoreService(db);
-  await storeService.ensureInitialized(StoreConfig.sweetStore.storeType);
+  final driftService = DriftStoreService(db);
+
+  StoreService storeService;
+  if (SupabaseConfig.isConfigured) {
+    await Supabase.initialize(
+      url: SupabaseConfig.url,
+      publishableKey: SupabaseConfig.anonKey,
+    );
+    final cloudService =
+        SupabaseStoreService(Supabase.instance.client, driftService);
+    await cloudService.syncFromCloud(storeType: StoreConfig.sweetStore.storeType);
+    storeService = cloudService;
+  } else {
+    await driftService.ensureInitialized(StoreConfig.sweetStore.storeType);
+    storeService = driftService;
+  }
 
   runApp(
     ProviderScope(
@@ -36,16 +56,22 @@ class WhiteLabelStoreApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final config = ref.watch(activeStoreConfigProvider);
+    final authState = ref.watch(merchantAuthProvider);
+
+    Widget home;
+    if (isDesktopPlatform) {
+      home = (SupabaseConfig.isConfigured && !authState.isAuthenticated)
+          ? const MerchantLoginScreen()
+          : const AdminDashboardScreen();
+    } else {
+      home = const StoreHomeScreen();
+    }
 
     return MaterialApp(
       title: config.storeName,
       debugShowCheckedModeBanner: false,
       theme: config.themeData,
-      // Desktop (macOS, Windows): Admin Console ONLY
-      // Mobile (Android, iOS) & Web: Full Customer Storefront (with admin access option)
-      home: isDesktopPlatform
-          ? const AdminDashboardScreen()
-          : const StoreHomeScreen(),
+      home: home,
     );
   }
 }

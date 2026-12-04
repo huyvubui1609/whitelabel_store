@@ -1,12 +1,18 @@
+import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../config/store_config.dart';
+import '../../config/supabase_config.dart';
 import '../../models/order.dart';
 import '../../models/product.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/store_config_provider.dart';
+import '../../services/supabase_store_service.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -18,6 +24,33 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   int _selectedTabIndex = 0;
+  RealtimeChannel? _ordersChannel;
+
+  @override
+  void initState() {
+    super.initState();
+    final service = ref.read(storeServiceProvider);
+    if (service is SupabaseStoreService) {
+      _ordersChannel = service.subscribeToOrders((newOrder) {
+        if (!mounted) return;
+        ref.invalidate(ordersNotifierProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Đơn hàng mới #${newOrder.id} — Khách: ${newOrder.customerName}',
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ordersChannel?.unsubscribe();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +102,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               ),
             ],
           ),
+          if (SupabaseConfig.isConfigured)
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: 'Đăng xuất',
+              onPressed: () =>
+                  ref.read(merchantAuthProvider.notifier).signOut(),
+            ),
           const SizedBox(width: 12),
         ],
       ),
@@ -82,21 +122,27 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             },
             labelType: NavigationRailLabelType.all,
             minWidth: 90,
-            destinations: const [
-              NavigationRailDestination(
+            destinations: [
+              const NavigationRailDestination(
                 icon: Icon(Icons.dashboard_outlined),
                 selectedIcon: Icon(Icons.dashboard),
                 label: Text('Tổng quan'),
               ),
-              NavigationRailDestination(
+              const NavigationRailDestination(
                 icon: Icon(Icons.inventory_2_outlined),
                 selectedIcon: Icon(Icons.inventory_2),
                 label: Text('Sản phẩm'),
               ),
               NavigationRailDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long),
-                label: Text('Đơn hàng'),
+                icon: Badge(
+                  label: Text('${ref.watch(ordersNotifierProvider).length}'),
+                  child: const Icon(Icons.receipt_long_outlined),
+                ),
+                selectedIcon: Badge(
+                  label: Text('${ref.watch(ordersNotifierProvider).length}'),
+                  child: const Icon(Icons.receipt_long),
+                ),
+                label: const Text('Đơn hàng'),
               ),
             ],
           ),
@@ -385,6 +431,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         defaultCategoryId: ref.read(categoriesProvider).isNotEmpty
             ? ref.read(categoriesProvider).first.id
             : 'c_default',
+        onUploadImage: (productId, bytes, ext) async {
+          final service = ref.read(storeServiceProvider);
+          if (service is SupabaseStoreService) {
+            return service.uploadProductImage(productId, bytes, extension: ext);
+          }
+          return null;
+        },
         onSave: (newProduct) {
           ref.read(storeServiceProvider).addProduct(newProduct);
           ref.invalidate(productsProvider);
@@ -514,11 +567,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 class _AddProductDialog extends StatefulWidget {
   final String currencySymbol;
   final String defaultCategoryId;
+  final Future<String?> Function(String productId, Uint8List bytes, String ext)?
+      onUploadImage;
   final ValueChanged<Product> onSave;
 
   const _AddProductDialog({
     required this.currencySymbol,
     required this.defaultCategoryId,
+    this.onUploadImage,
     required this.onSave,
   });
 
@@ -531,6 +587,9 @@ class _AddProductDialogState extends State<_AddProductDialog> {
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
   final _descController = TextEditingController();
+  Uint8List? _pickedImageBytes;
+  String _pickedImageExt = 'jpg';
+  bool _isUploading = false;
 
   @override
   void dispose() {
@@ -538,6 +597,50 @@ class _AddProductDialogState extends State<_AddProductDialog> {
     _priceController.dispose();
     _descController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final file =
+        await picker.pickImage(source: ImageSource.gallery, maxWidth: 1024);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final parts = file.name.split('.');
+    setState(() {
+      _pickedImageBytes = bytes;
+      _pickedImageExt = parts.length > 1 ? parts.last.toLowerCase() : 'jpg';
+    });
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isUploading = true);
+
+    final productId = 'p_${DateTime.now().microsecondsSinceEpoch}';
+    var imageUrl =
+        'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500';
+    if (_pickedImageBytes != null && widget.onUploadImage != null) {
+      final uploaded = await widget.onUploadImage!(
+        productId,
+        _pickedImageBytes!,
+        _pickedImageExt,
+      );
+      if (uploaded != null && uploaded.isNotEmpty) {
+        imageUrl = uploaded;
+      }
+    }
+
+    if (!mounted) return;
+    final newProduct = Product(
+      id: productId,
+      name: _nameController.text.trim(),
+      price: double.parse(_priceController.text.trim()),
+      imageUrl: imageUrl,
+      description: _descController.text.trim(),
+      categoryId: widget.defaultCategoryId,
+    );
+    widget.onSave(newProduct);
+    Navigator.pop(context);
   }
 
   @override
@@ -548,65 +651,84 @@ class _AddProductDialogState extends State<_AddProductDialog> {
         width: 400,
         child: Form(
           key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                    labelText: 'Tên sản phẩm', border: OutlineInputBorder()),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Vui lòng nhập tên sản phẩm'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _priceController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Giá bán (${widget.currencySymbol})',
-                  border: const OutlineInputBorder(),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(
+                      labelText: 'Tên sản phẩm', border: OutlineInputBorder()),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Vui lòng nhập tên sản phẩm'
+                      : null,
                 ),
-                validator: (v) {
-                  final price = double.tryParse(v?.trim() ?? '');
-                  if (price == null || price <= 0) {
-                    return 'Vui lòng nhập giá hợp lệ (> 0)';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _descController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                    labelText: 'Mô tả tóm tắt', border: OutlineInputBorder()),
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _priceController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Giá bán (${widget.currencySymbol})',
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (v) {
+                    final price = double.tryParse(v?.trim() ?? '');
+                    if (price == null || price <= 0) {
+                      return 'Vui lòng nhập giá hợp lệ (> 0)';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _descController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                      labelText: 'Mô tả tóm tắt', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: _isUploading ? null : _pickImage,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: const Text('Chọn ảnh từ máy'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    if (_pickedImageBytes != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.memory(
+                          _pickedImageBytes!,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _isUploading ? null : () => Navigator.pop(context),
           child: const Text('Hủy'),
         ),
         ElevatedButton(
-          onPressed: () {
-            if (!_formKey.currentState!.validate()) return;
-            final newProduct = Product(
-              id: 'p_${DateTime.now().microsecondsSinceEpoch}',
-              name: _nameController.text.trim(),
-              price: double.parse(_priceController.text.trim()),
-              imageUrl:
-                  'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500',
-              description: _descController.text.trim(),
-              categoryId: widget.defaultCategoryId,
-            );
-            widget.onSave(newProduct);
-            Navigator.pop(context);
-          },
-          child: const Text('Lưu'),
+          onPressed: _isUploading ? null : _save,
+          child: _isUploading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Lưu'),
         ),
       ],
     );

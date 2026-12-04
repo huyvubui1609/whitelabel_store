@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config/store_config.dart';
+import '../../config/supabase_config.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/catalog_provider.dart';
 import '../../providers/store_config_provider.dart';
@@ -8,6 +10,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/product_card.dart';
 import '../../widgets/search_bar_widget.dart';
 import '../admin/admin_dashboard_screen.dart';
+import '../admin/merchant_login_screen.dart';
 import 'cart_screen.dart';
 import 'product_detail_screen.dart';
 
@@ -67,10 +70,14 @@ class _StoreHomeScreenState extends ConsumerState<StoreHomeScreen> {
             icon: const Icon(Icons.admin_panel_settings_outlined),
             tooltip: 'Quản trị Admin',
             onPressed: () {
+              final isAuthed = !SupabaseConfig.isConfigured ||
+                  ref.read(merchantAuthProvider).isAuthenticated;
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const AdminDashboardScreen(),
+                  builder: (context) => isAuthed
+                      ? const AdminDashboardScreen()
+                      : const MerchantLoginScreen(popOnSuccess: true),
                 ),
               );
             },
