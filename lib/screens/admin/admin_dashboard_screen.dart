@@ -58,6 +58,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final colorScheme = theme.colorScheme;
     final config = ref.watch(activeStoreConfigProvider);
 
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
     return Scaffold(
       appBar: AppBar(
         title: Text('${config.storeName} — Admin Console'),
@@ -70,7 +72,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              'DESKTOP ADMIN',
+              isMobile ? 'ADMIN' : 'DESKTOP ADMIN',
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
@@ -112,55 +114,97 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           const SizedBox(width: 12),
         ],
       ),
-      body: Row(
-        children: [
-          // Desktop Navigation Rail
-          NavigationRail(
-            selectedIndex: _selectedTabIndex,
-            onDestinationSelected: (index) {
-              setState(() => _selectedTabIndex = index);
-            },
-            labelType: NavigationRailLabelType.all,
-            minWidth: 90,
-            destinations: [
-              const NavigationRailDestination(
-                icon: Icon(Icons.dashboard_outlined),
-                selectedIcon: Icon(Icons.dashboard),
-                label: Text('Tổng quan'),
-              ),
-              const NavigationRailDestination(
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2),
-                label: Text('Sản phẩm'),
-              ),
-              NavigationRailDestination(
-                icon: Badge(
-                  label: Text('${ref.watch(ordersNotifierProvider).length}'),
-                  child: const Icon(Icons.receipt_long_outlined),
+      bottomNavigationBar: isMobile
+          ? NavigationBar(
+              selectedIndex: _selectedTabIndex,
+              onDestinationSelected: (index) {
+                setState(() => _selectedTabIndex = index);
+              },
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  selectedIcon: Icon(Icons.dashboard),
+                  label: 'Tổng quan',
                 ),
-                selectedIcon: Badge(
-                  label: Text('${ref.watch(ordersNotifierProvider).length}'),
-                  child: const Icon(Icons.receipt_long),
+                const NavigationDestination(
+                  icon: Icon(Icons.inventory_2_outlined),
+                  selectedIcon: Icon(Icons.inventory_2),
+                  label: 'Sản phẩm',
                 ),
-                label: const Text('Đơn hàng'),
-              ),
-            ],
-          ),
-          const VerticalDivider(thickness: 1, width: 1),
-
-          // Main Admin Content Area
-          Expanded(
-            child: IndexedStack(
+                NavigationDestination(
+                  icon: Badge(
+                    label: Text('${ref.watch(ordersNotifierProvider).length}'),
+                    child: const Icon(Icons.receipt_long_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    label: Text('${ref.watch(ordersNotifierProvider).length}'),
+                    child: const Icon(Icons.receipt_long),
+                  ),
+                  label: 'Đơn hàng',
+                ),
+              ],
+            )
+          : null,
+      body: isMobile
+          ? IndexedStack(
               index: _selectedTabIndex,
               children: [
                 _buildOverviewTab(config),
                 _buildProductManagementTab(config),
                 _buildOrderManagementTab(config),
               ],
+            )
+          : Row(
+              children: [
+                // Desktop Navigation Rail
+                NavigationRail(
+                  selectedIndex: _selectedTabIndex,
+                  onDestinationSelected: (index) {
+                    setState(() => _selectedTabIndex = index);
+                  },
+                  labelType: NavigationRailLabelType.all,
+                  minWidth: 90,
+                  destinations: [
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.dashboard_outlined),
+                      selectedIcon: Icon(Icons.dashboard),
+                      label: Text('Tổng quan'),
+                    ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.inventory_2_outlined),
+                      selectedIcon: Icon(Icons.inventory_2),
+                      label: Text('Sản phẩm'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Badge(
+                        label:
+                            Text('${ref.watch(ordersNotifierProvider).length}'),
+                        child: const Icon(Icons.receipt_long_outlined),
+                      ),
+                      selectedIcon: Badge(
+                        label:
+                            Text('${ref.watch(ordersNotifierProvider).length}'),
+                        child: const Icon(Icons.receipt_long),
+                      ),
+                      label: const Text('Đơn hàng'),
+                    ),
+                  ],
+                ),
+                const VerticalDivider(thickness: 1, width: 1),
+
+                // Main Admin Content Area
+                Expanded(
+                  child: IndexedStack(
+                    index: _selectedTabIndex,
+                    children: [
+                      _buildOverviewTab(config),
+                      _buildProductManagementTab(config),
+                      _buildOrderManagementTab(config),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 

@@ -122,151 +122,178 @@ class _StoreHomeScreenState extends ConsumerState<StoreHomeScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Banner Slogan & Hotline
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .colorScheme
-                  .primaryContainer
-                  .withValues(alpha: 0.3),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Column(
+            children: [
+              // Banner Slogan & Hotline
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.3),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            config.slogan,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          Text(
+                            'Hotline: ${config.hotline}',
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.grey.shade700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Chip(
+                      label: Text(
+                        config.storeType.name.toUpperCase(),
+                        style: const TextStyle(
+                            fontSize: 10, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Product Search Bar (debounced 300ms)
+              SearchBarWidget(
+                onChanged: (q) => setState(() => _searchQuery = q),
+              ),
+
+              // Category Selector Chips (hidden while searching)
+              if (!isSearching)
+                SizedBox(
+                  height: 52,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     children: [
-                      Text(
-                        config.slogan,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.primary,
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: const Text('Tất cả'),
+                          selected: _selectedCategoryId == null,
+                          onSelected: (selected) {
+                            if (selected) {
+                              setState(() => _selectedCategoryId = null);
+                            }
+                          },
                         ),
                       ),
-                      Text(
-                        'Hotline: ${config.hotline}',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey.shade700),
+                      ...categories.map(
+                        (cat) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(cat.name),
+                            selected: _selectedCategoryId == cat.id,
+                            onSelected: (selected) {
+                              setState(() {
+                                _selectedCategoryId = selected ? cat.id : null;
+                              });
+                            },
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Chip(
-                  label: Text(
-                    config.storeType.name.toUpperCase(),
-                    style: const TextStyle(
-                        fontSize: 10, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-          ),
 
-          // Product Search Bar (debounced 300ms)
-          SearchBarWidget(
-            onChanged: (q) => setState(() => _searchQuery = q),
-          ),
+              // Product Grid (Responsive columns: 2 on mobile, 3-4 on tablet/web, 5 on wide monitors)
+              Expanded(
+                child: filteredProducts.isEmpty
+                    ? EmptyState(
+                        icon: isSearching
+                            ? Icons.search_off
+                            : Icons.inventory_2_outlined,
+                        title: isSearching
+                            ? "Không tìm thấy sản phẩm cho '$_searchQuery'"
+                            : 'Chưa có sản phẩm trong danh mục này',
+                        subtitle: isSearching
+                            ? 'Thử tìm với từ khóa khác.'
+                            : 'Vui lòng chọn danh mục khác hoặc quay lại sau.',
+                      )
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final width = constraints.maxWidth;
+                          final int crossAxisCount;
+                          final double childAspectRatio;
 
-          // Category Selector Chips (hidden while searching)
-          if (!isSearching)
-            SizedBox(
-              height: 52,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: const Text('Tất cả'),
-                      selected: _selectedCategoryId == null,
-                      onSelected: (selected) {
-                        if (selected) {
-                          setState(() => _selectedCategoryId = null);
-                        }
-                      },
-                    ),
-                  ),
-                  ...categories.map(
-                    (cat) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(cat.name),
-                        selected: _selectedCategoryId == cat.id,
-                        onSelected: (selected) {
-                          setState(() {
-                            _selectedCategoryId = selected ? cat.id : null;
-                          });
+                          if (width >= 1050) {
+                            crossAxisCount = 5;
+                            childAspectRatio = 0.78;
+                          } else if (width >= 800) {
+                            crossAxisCount = 4;
+                            childAspectRatio = 0.76;
+                          } else if (width >= 560) {
+                            crossAxisCount = 3;
+                            childAspectRatio = 0.74;
+                          } else {
+                            crossAxisCount = 2;
+                            childAspectRatio = 0.72;
+                          }
+
+                          return GridView.builder(
+                            padding: const EdgeInsets.all(12),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: crossAxisCount,
+                              childAspectRatio: childAspectRatio,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
+                            itemCount: filteredProducts.length,
+                            itemBuilder: (context, index) {
+                              final product = filteredProducts[index];
+                              return ProductCard(
+                                product: product,
+                                currencySymbol: config.currencySymbol,
+                                searchQuery: _searchQuery,
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          ProductDetailScreen(product: product),
+                                    ),
+                                  );
+                                },
+                                onAddToCart: () {
+                                  ref
+                                      .read(cartNotifierProvider.notifier)
+                                      .addItem(product);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      duration: const Duration(seconds: 1),
+                                      content:
+                                          Text('Đã thêm ${product.name} vào giỏ!'),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          );
                         },
                       ),
-                    ),
-                  ),
-                ],
               ),
-            ),
-
-          // Product Grid
-          Expanded(
-            child: filteredProducts.isEmpty
-                ? EmptyState(
-                    icon: isSearching
-                        ? Icons.search_off
-                        : Icons.inventory_2_outlined,
-                    title: isSearching
-                        ? "Không tìm thấy sản phẩm cho '$_searchQuery'"
-                        : 'Chưa có sản phẩm trong danh mục này',
-                    subtitle: isSearching
-                        ? 'Thử tìm với từ khóa khác.'
-                        : 'Vui lòng chọn danh mục khác hoặc quay lại sau.',
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: 0.72,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    itemCount: filteredProducts.length,
-                    itemBuilder: (context, index) {
-                      final product = filteredProducts[index];
-                      return ProductCard(
-                        product: product,
-                        currencySymbol: config.currencySymbol,
-                        searchQuery: _searchQuery,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  ProductDetailScreen(product: product),
-                            ),
-                          );
-                        },
-                        onAddToCart: () {
-                          ref
-                              .read(cartNotifierProvider.notifier)
-                              .addItem(product);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              duration: const Duration(seconds: 1),
-                              content:
-                                  Text('Đã thêm ${product.name} vào giỏ!'),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

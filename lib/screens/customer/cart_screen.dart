@@ -70,7 +70,10 @@ class CartScreen extends ConsumerWidget {
                 child: const Text('Tiếp tục mua sắm'),
               ),
             )
-          : ListView.separated(
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               itemCount: cartItems.length,
               separatorBuilder: (ctx, i) => const SizedBox(height: 12),
@@ -235,9 +238,15 @@ class CartScreen extends ConsumerWidget {
                 );
               },
             ),
+          ),
+        ),
       bottomNavigationBar: cartItems.isEmpty
           ? null
-          : Container(
+          : Center(
+              heightFactor: 1.0,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: colorScheme.surface,
@@ -301,6 +310,8 @@ class CartScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          ),
+        ),
     );
   }
 }
