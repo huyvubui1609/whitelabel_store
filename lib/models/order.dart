@@ -53,4 +53,32 @@ class Order {
     final prefix = id.length >= 6 ? id.substring(0, 6).toUpperCase() : id.toUpperCase();
     return 'ORD-$prefix';
   }
+
+  Order copyWith({
+    String? id,
+    String? customerName,
+    String? customerPhone,
+    String? customerEmail,
+    String? deliveryAddress,
+    List<CartItem>? items,
+    double? totalAmount,
+    OrderStatus? status,
+    String? paymentMethod,
+    DateTime? createdAt,
+    String? orderCode,
+  }) {
+    return Order(
+      id: id ?? this.id,
+      customerName: customerName ?? this.customerName,
+      customerPhone: customerPhone ?? this.customerPhone,
+      customerEmail: customerEmail ?? this.customerEmail,
+      deliveryAddress: deliveryAddress ?? this.deliveryAddress,
+      items: items ?? this.items,
+      totalAmount: totalAmount ?? this.totalAmount,
+      status: status ?? this.status,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      createdAt: createdAt ?? this.createdAt,
+      orderCode: orderCode ?? this.orderCode,
+    );
+  }
 }

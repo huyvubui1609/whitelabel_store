@@ -241,58 +241,96 @@ class SupabaseStoreService implements StoreService {
   }
 
   Future<void> _syncOrderToCloud(String storeId, Order order) async {
-    try {
-      // 1. Attempt atomic RPC checkout
-      await _client.rpc('create_order_with_items', params: {
-        'p_store_id': storeId,
-        'p_customer_name': order.customerName,
-        'p_customer_phone': order.customerPhone,
-        'p_customer_email': order.customerEmail,
-        'p_delivery_address': order.deliveryAddress,
-        'p_total_amount': order.totalAmount,
-        'p_payment_method': order.paymentMethod,
-        'p_items': order.items
-            .map((i) => {
-                  'product_id': i.product.id,
-                  'product_name': i.product.name,
-                  'product_price': i.product.price,
-                  'quantity': i.quantity,
-                })
-            .toList(),
-      });
-    } catch (_) {
-      // 2. Fallback to direct two-step insert if RPC is not deployed yet
-      try {
-        final inserted = await _client
-            .from('orders')
-            .insert({
-              'store_id': storeId,
-              'customer_name': order.customerName,
-              'customer_phone': order.customerPhone,
-              'customer_email': order.customerEmail,
-              'delivery_address': order.deliveryAddress,
-              'total_amount': order.totalAmount,
-              'payment_method': order.paymentMethod,
-              'status': order.status.name,
-            })
-            .select('id')
-            .single();
+    const maxRetries = 3;
+    final idempotencyKey = order.id;
 
-        final cloudOrderId = inserted['id'] as String;
-        if (order.items.isNotEmpty) {
-          await _client.from('order_items').insert(
-                order.items
-                    .map((i) => {
-                          'order_id': cloudOrderId,
-                          'product_name': i.product.name,
-                          'product_price': i.product.price,
-                          'quantity': i.quantity,
-                        })
-                    .toList(),
-              );
+    for (var attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        // 1. Attempt atomic RPC checkout with idempotency key
+        final res = await _client.rpc('create_order_with_items', params: {
+          'p_store_id': storeId,
+          'p_customer_name': order.customerName,
+          'p_customer_phone': order.customerPhone,
+          'p_customer_email': order.customerEmail,
+          'p_delivery_address': order.deliveryAddress,
+          'p_total_amount': order.totalAmount,
+          'p_payment_method': order.paymentMethod,
+          'p_idempotency_key': idempotencyKey,
+          'p_items': order.items
+              .map((i) => {
+                    'product_id': i.product.id,
+                    'product_name': i.product.name,
+                    'product_price': i.product.price,
+                    'quantity': i.quantity,
+                  })
+              .toList(),
+        });
+
+        // Update local order code if cloud assigned one
+        if (res is Map && res['order_code'] != null) {
+          final cloudCode = res['order_code'] as String;
+          final idx = _orders.indexWhere((o) => o.id == order.id);
+          if (idx >= 0) {
+            _orders[idx] = _orders[idx].copyWith(orderCode: cloudCode);
+          }
         }
+        return;
+      } on PostgrestException catch (e) {
+        // Only fallback to direct insert if RPC is missing on legacy database (PGRST202)
+        // Never bypass stock or business logic validation errors!
+        final isMissingRpc =
+            e.code == 'PGRST202' || e.message.contains('Could not find');
+        if (isMissingRpc) {
+          try {
+            final inserted = await _client
+                .from('orders')
+                .insert({
+                  'store_id': storeId,
+                  'customer_name': order.customerName,
+                  'customer_phone': order.customerPhone,
+                  'customer_email': order.customerEmail,
+                  'delivery_address': order.deliveryAddress,
+                  'total_amount': order.totalAmount,
+                  'payment_method': order.paymentMethod,
+                  'status': order.status.name,
+                  'idempotency_key': idempotencyKey,
+                })
+                .select('id, order_code')
+                .single();
+
+            final cloudOrderId = inserted['id'] as String;
+            if (inserted['order_code'] != null) {
+              final idx = _orders.indexWhere((o) => o.id == order.id);
+              if (idx >= 0) {
+                _orders[idx] = _orders[idx].copyWith(
+                  orderCode: inserted['order_code'] as String,
+                );
+              }
+            }
+            if (order.items.isNotEmpty) {
+              await _client.from('order_items').insert(
+                    order.items
+                        .map((i) => {
+                              'order_id': cloudOrderId,
+                              'product_name': i.product.name,
+                              'product_price': i.product.price,
+                              'quantity': i.quantity,
+                            })
+                        .toList(),
+                  );
+            }
+          } catch (_) {}
+          return;
+        }
+        rethrow;
       } catch (_) {
-        // Kept in local Drift DB
+        // Transient network failure / timeout: retry with backoff and jitter
+        if (attempt < maxRetries) {
+          final delayMs = 500 * attempt + (DateTime.now().millisecond % 200);
+          await Future<void>.delayed(Duration(milliseconds: delayMs));
+          continue;
+        }
+        // Exceeded retries: order is safely stored in local Drift DB for offline sync
       }
     }
   }
@@ -337,8 +375,13 @@ class SupabaseStoreService implements StoreService {
     String extension = 'jpg',
   }) async {
     try {
-      final folder = activeStoreId ?? 'default';
-      final path = '$folder/$productId.$extension';
+      final cleanFolder =
+          (activeStoreId ?? 'default').replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '');
+      final cleanId = productId.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '');
+      final cleanExt =
+          extension.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toLowerCase();
+      final path =
+          '$cleanFolder/${cleanId.isEmpty ? "prod" : cleanId}.${cleanExt.isEmpty ? "jpg" : cleanExt}';
       await _client.storage.from('product-images').uploadBinary(
             path,
             bytes,
