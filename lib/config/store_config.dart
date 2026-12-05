@@ -26,8 +26,8 @@ class StoreConfig {
     required this.slogan,
     this.currencySymbol = '₫',
     this.storeType = StoreType.bakery,
-    this.primaryColor = const Color(0xFFD81B60),
-    this.secondaryColor = const Color(0xFFFF8F00),
+    this.primaryColor = const Color(0xFFE11D48),
+    this.secondaryColor = const Color(0xFFF59E0B),
     this.hotline = '1900 6868',
     this.address = '123 Phố Ẩm Thực, TP. HCM',
     this.bankName = 'Vietcombank (Chi nhánh TP. HCM)',
@@ -37,10 +37,12 @@ class StoreConfig {
 
   ThemeData get themeData => ThemeData(
         useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFFBFBFC),
         colorScheme: ColorScheme.fromSeed(
           seedColor: primaryColor,
           primary: primaryColor,
           secondary: secondaryColor,
+          surface: Colors.white,
         ),
         appBarTheme: AppBarTheme(
           centerTitle: true,
@@ -49,45 +51,70 @@ class StoreConfig {
           elevation: 0,
         ),
         cardTheme: CardThemeData(
-          elevation: 2,
+          elevation: 0,
+          color: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: Colors.black.withAlpha(14),
+              width: 1,
+            ),
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 0,
+            minimumSize: const Size(44, 44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
       );
 
   String get primaryColorHex => primaryColor.toARGB32().toRadixString(16).toUpperCase();
 
-  // Preset 1: Cửa hàng bánh kẹo (kế thừa từ sweetstore cũ)
+  // Preset 1: Cửa hàng bánh kẹo & đồ ngọt cao cấp (Rose Velvet & Honey Gold)
   static const StoreConfig sweetStore = StoreConfig(
     storeName: 'Sweet Store',
     slogan: 'Hương vị ngọt ngào trong từng món bánh',
     storeType: StoreType.bakery,
-    primaryColor: Color(0xFFD81B60),
-    secondaryColor: Color(0xFFFF8F00),
+    primaryColor: Color(0xFFE11D48),
+    secondaryColor: Color(0xFFF59E0B),
     bankName: 'Vietcombank (CN Bến Thành)',
     bankAccountNumber: '0071 000 888 999',
   );
 
-  // Preset 2: Quán Cà phê & Đồ uống
+  // Preset 2: Quán Cà phê & Đồ uống (Warm Espresso & Caramel Cream)
   static const StoreConfig coffeeShop = StoreConfig(
     storeName: 'Aura Coffee & Tea',
     slogan: 'Cà phê nguyên chất, kết nối cảm xúc',
     storeType: StoreType.coffee,
-    primaryColor: Color(0xFF5D4037),
-    secondaryColor: Color(0xFF8D6E63),
+    primaryColor: Color(0xFF78350F),
+    secondaryColor: Color(0xFFD97706),
     bankName: 'Techcombank (CN Sài Gòn)',
     bankAccountNumber: '1903 888 666 001',
   );
 
-  // Preset 3: Cửa hàng thời trang
+  // Preset 3: Cửa hàng thời trang & Boutique (Midnight Obsidian & Champagne)
   static const StoreConfig fashionStore = StoreConfig(
     storeName: 'Urban Style Boutique',
     slogan: 'Thời trang thanh lịch & hiện đại',
     storeType: StoreType.fashion,
-    primaryColor: Color(0xFF212121),
-    secondaryColor: Color(0xFF757575),
+    primaryColor: Color(0xFF0F172A),
+    secondaryColor: Color(0xFFCA8A04),
     bankName: 'MB Bank (CN Hội Sở)',
     bankAccountNumber: '8888 6666 9999',
+  );
+
+  // Preset 4: Siêu thị thực phẩm sạch & Hàng tiêu dùng (Emerald & Sunset Tangerine)
+  static const StoreConfig groceryStore = StoreConfig(
+    storeName: 'Fresh Organics Market',
+    slogan: 'Nông sản hữu cơ tươi ngon mỗi ngày',
+    storeType: StoreType.grocery,
+    primaryColor: Color(0xFF059669),
+    secondaryColor: Color(0xFFEA580C),
+    bankName: 'Vietinbank (CN Gia Định)',
+    bankAccountNumber: '1088 7766 5544',
   );
 }
