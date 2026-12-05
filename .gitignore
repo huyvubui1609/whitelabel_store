@@ -48,3 +48,25 @@ app.*.map.json
 .codegraph/
 graphify-out/
 
+# Environment files & Secrets
+.env*
+!.env.example
+*.env
+
+# Android & iOS Signing Keys & Secrets
+*.keystore
+*.jks
+key.properties
+*.p12
+*.pfx
+*.cer
+*.crt
+GoogleService-Info.plist
+google-services.json
+
+# Local database & temp dumps
+*.sqlite
+*.sqlite3
+*.db
+
+

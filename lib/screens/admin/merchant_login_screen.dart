@@ -137,7 +137,7 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 20),
-                      if (!SupabaseConfig.isConfigured)
+                      if (!SupabaseConfig.isInitialized)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(12),
@@ -146,7 +146,7 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Text(
-                            'Chế độ Local: Chưa cấu hình SUPABASE_URL / SUPABASE_ANON_KEY. Bạn có thể dùng chế độ Offline bên dưới.',
+                            'Chế độ Local: Chưa kết nối Supabase Cloud. Bạn có thể dùng chế độ Offline bên dưới.',
                             style: TextStyle(fontSize: 12),
                           ),
                         ),
@@ -240,13 +240,12 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
                             ),
                         ],
                       ),
-                      if (!SupabaseConfig.isConfigured) ...[
-                        const Divider(height: 24),
-                        SizedBox(
-                          height: 44,
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.offline_bolt_outlined),
-                            label: const Text('Tiếp tục chế độ Offline (Local)'),
+                      const Divider(height: 24),
+                      SizedBox(
+                        height: 44,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.offline_bolt_outlined),
+                          label: const Text('Tiếp tục chế độ Offline (Local)'),
                             onPressed: () {
                               ref
                                   .read(merchantAuthProvider.notifier)
@@ -262,8 +261,7 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
                               }
                             },
                           ),
-                        ),
-                      ],
+                      ),
                     ],
                   ),
                 ),

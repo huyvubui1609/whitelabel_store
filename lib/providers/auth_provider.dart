@@ -47,7 +47,7 @@ class MerchantAuth extends _$MerchantAuth {
 
   @override
   MerchantAuthState build() {
-    if (!SupabaseConfig.isConfigured) {
+    if (!SupabaseConfig.isInitialized) {
       return const MerchantAuthState();
     }
 
@@ -68,9 +68,9 @@ class MerchantAuth extends _$MerchantAuth {
   }
 
   Future<bool> signIn(String email, String password) async {
-    if (!SupabaseConfig.isConfigured) {
+    if (!SupabaseConfig.isInitialized) {
       state = state.copyWith(
-        errorMessage: 'Chưa cấu hình SUPABASE_URL / SUPABASE_ANON_KEY.',
+        errorMessage: 'Chưa cấu hình hoặc chưa khởi tạo Supabase.',
       );
       return false;
     }
@@ -94,9 +94,9 @@ class MerchantAuth extends _$MerchantAuth {
   }
 
   Future<bool> signUp(String email, String password) async {
-    if (!SupabaseConfig.isConfigured) {
+    if (!SupabaseConfig.isInitialized) {
       state = state.copyWith(
-        errorMessage: 'Chưa cấu hình SUPABASE_URL / SUPABASE_ANON_KEY.',
+        errorMessage: 'Chưa cấu hình hoặc chưa khởi tạo Supabase.',
       );
       return false;
     }
@@ -128,7 +128,7 @@ class MerchantAuth extends _$MerchantAuth {
   }
 
   Future<bool> resetPassword(String email) async {
-    if (!SupabaseConfig.isConfigured) return false;
+    if (!SupabaseConfig.isInitialized) return false;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       await Supabase.instance.client.auth.resetPasswordForEmail(email.trim());
@@ -144,7 +144,7 @@ class MerchantAuth extends _$MerchantAuth {
   }
 
   Future<void> signOut() async {
-    if (SupabaseConfig.isConfigured) {
+    if (SupabaseConfig.isInitialized) {
       await Supabase.instance.client.auth.signOut();
     }
     state = const MerchantAuthState();
