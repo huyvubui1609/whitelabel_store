@@ -19,10 +19,8 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# Visual Studio Code
+.vscode/
 
 # Flutter/Dart/Pub related
 **/doc/api/
@@ -69,5 +67,21 @@ google-services.json
 *.sqlite
 *.sqlite3
 *.db
+
+# OS generated files & temporary backups
+Thumbs.db
+[Dd]esktop.ini
+ehthumbs.db
+*.bak
+*.tmp
+*~
+
+# Android local builds & properties (defense-in-depth)
+.gradle/
+local.properties
+captures/
+
+# Test coverage & reports
+lcov.info
 
 
