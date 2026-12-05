@@ -72,7 +72,8 @@ class DriftStoreService implements StoreService {
     _categories = catRows.map(_rowToCategory).toList();
 
     final orderRows = await _db.orderDao.getAllOrders(storeId: storeId);
-    final allOrderItems = await _db.orderDao.getAllOrderItems();
+    final orderIds = orderRows.map((o) => o.id).toList();
+    final allOrderItems = await _db.orderDao.getOrderItemsForOrders(orderIds);
     final itemsByOrder = <String, List<OrderItemsTableData>>{};
     for (final item in allOrderItems) {
       itemsByOrder.putIfAbsent(item.orderId, () => []).add(item);

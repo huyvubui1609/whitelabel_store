@@ -26,14 +26,22 @@ Future<void> main() async {
 
   StoreService storeService;
   if (SupabaseConfig.isConfigured) {
-    await Supabase.initialize(
-      url: SupabaseConfig.url,
-      publishableKey: SupabaseConfig.anonKey,
-    );
-    final cloudService =
-        SupabaseStoreService(Supabase.instance.client, driftService);
-    await cloudService.syncFromCloud(storeType: StoreConfig.sweetStore.storeType);
-    storeService = cloudService;
+    try {
+      await Supabase.initialize(
+        url: SupabaseConfig.url,
+        publishableKey: SupabaseConfig.anonKey,
+      ).timeout(const Duration(seconds: 4));
+      final cloudService =
+          SupabaseStoreService(Supabase.instance.client, driftService);
+      await cloudService
+          .syncFromCloud(storeType: StoreConfig.sweetStore.storeType)
+          .timeout(const Duration(seconds: 4));
+      storeService = cloudService;
+    } catch (_) {
+      // Fallback to offline Drift storage if network is slow or unavailable
+      await driftService.ensureInitialized(StoreConfig.sweetStore.storeType);
+      storeService = driftService;
+    }
   } else {
     await driftService.ensureInitialized(StoreConfig.sweetStore.storeType);
     storeService = driftService;

@@ -249,6 +249,7 @@ class MockStoreService implements StoreService {
         items: old.items,
         totalAmount: old.totalAmount,
         status: status,
+        paymentMethod: old.paymentMethod,
         createdAt: old.createdAt,
       );
     }

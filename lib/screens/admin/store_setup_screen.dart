@@ -49,38 +49,50 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
       address: address,
     );
 
-    if (SupabaseConfig.isConfigured) {
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user != null) {
-        final inserted = await Supabase.instance.client
-            .from('stores')
-            .insert({
-              'owner_id': user.id,
-              'name': newConfig.storeName,
-              'slogan': newConfig.slogan,
-              'currency_symbol': newConfig.currencySymbol,
-              'primary_color_hex': newConfig.primaryColorHex,
-              'hotline': newConfig.hotline,
-              'address': newConfig.address,
-              'store_type': _storeType.name,
-            })
-            .select('id')
-            .single();
-        final service = ref.read(storeServiceProvider);
-        if (service is SupabaseStoreService) {
-          service.activeStoreId = inserted['id'] as String?;
+    try {
+      if (SupabaseConfig.isConfigured) {
+        final user = Supabase.instance.client.auth.currentUser;
+        if (user != null) {
+          final inserted = await Supabase.instance.client
+              .from('stores')
+              .insert({
+                'owner_id': user.id,
+                'name': newConfig.storeName,
+                'slogan': newConfig.slogan,
+                'currency_symbol': newConfig.currencySymbol,
+                'primary_color_hex': newConfig.primaryColorHex,
+                'hotline': newConfig.hotline,
+                'address': newConfig.address,
+                'store_type': _storeType.name,
+              })
+              .select('id')
+              .single()
+              .timeout(const Duration(seconds: 8));
+          final service = ref.read(storeServiceProvider);
+          if (service is SupabaseStoreService) {
+            service.activeStoreId = inserted['id'] as String?;
+          }
         }
       }
+
+      await ref.read(activeStoreConfigProvider.notifier).switchStore(newConfig);
+
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lỗi khi khởi tạo cửa hàng: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
-
-    await ref.read(activeStoreConfigProvider.notifier).switchStore(newConfig);
-
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
-    );
   }
 
   @override

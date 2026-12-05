@@ -316,10 +316,24 @@ class SupabaseStoreService implements StoreService {
               value: sid,
             )
           : null,
-      callback: (payload) {
+      callback: (payload) async {
         final record = payload.newRecord;
         if (record.isEmpty) return;
-        final order = _mapOrderRow(record);
+        final orderId = record['id'] as String?;
+        List<dynamic> itemsList = const [];
+        if (orderId != null) {
+          try {
+            final fetched = await _client
+                .from('order_items')
+                .select()
+                .eq('order_id', orderId)
+                .timeout(const Duration(seconds: 5));
+            itemsList = fetched as List<dynamic>;
+          } catch (_) {}
+        }
+        final enriched = Map<String, dynamic>.from(record);
+        enriched['order_items'] = itemsList;
+        final order = _mapOrderRow(enriched);
         if (_cloudSynced && !_orders.any((o) => o.id == order.id)) {
           _orders = [order, ..._orders];
         }

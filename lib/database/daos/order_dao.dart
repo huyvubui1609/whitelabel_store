@@ -21,6 +21,13 @@ class OrderDao extends DatabaseAccessor<AppDatabase> with _$OrderDaoMixin {
   Future<List<OrderItemsTableData>> getAllOrderItems() =>
       select(orderItemsTable).get();
 
+  Future<List<OrderItemsTableData>> getOrderItemsForOrders(
+      List<String> orderIds) {
+    if (orderIds.isEmpty) return Future.value(const []);
+    return (select(orderItemsTable)..where((i) => i.orderId.isIn(orderIds)))
+        .get();
+  }
+
   Future<void> insertOrder(OrdersTableCompanion order) =>
       into(ordersTable).insert(order);
 
