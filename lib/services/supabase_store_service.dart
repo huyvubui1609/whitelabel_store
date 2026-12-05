@@ -12,6 +12,7 @@ class SupabaseStoreService implements StoreService {
   final SupabaseClient _client;
   final DriftStoreService _localFallback;
   String? activeStoreId;
+  StoreConfig? fetchedStoreConfig;
 
   List<Category> _categories = [];
   List<Product> _products = [];
@@ -59,16 +60,25 @@ class SupabaseStoreService implements StoreService {
     try {
       final storeId = activeStoreId;
       if (storeId == null) {
-        final stores = await _client.from('stores').select().limit(1);
+        final stores = await _client
+            .from('stores')
+            .select()
+            .limit(1)
+            .timeout(const Duration(seconds: 2));
         if (stores.isNotEmpty) {
-          activeStoreId = stores.first['id'] as String?;
+          final storeData = stores.first;
+          activeStoreId = storeData['id'] as String?;
+          fetchedStoreConfig = StoreConfig.fromMap(storeData);
         }
       }
       if (activeStoreId == null) return;
 
       final sid = activeStoreId!;
-      final catRows =
-          await _client.from('categories').select().eq('store_id', sid);
+      final catRows = await _client
+          .from('categories')
+          .select()
+          .eq('store_id', sid)
+          .timeout(const Duration(seconds: 2));
       _categories = catRows
           .map((r) => Category(
                 id: r['id'] as String,
@@ -77,8 +87,11 @@ class SupabaseStoreService implements StoreService {
               ))
           .toList();
 
-      final prodRows =
-          await _client.from('products').select().eq('store_id', sid);
+      final prodRows = await _client
+          .from('products')
+          .select()
+          .eq('store_id', sid)
+          .timeout(const Duration(seconds: 2));
       _products = prodRows
           .map((r) => Product(
                 id: r['id'] as String,
@@ -95,7 +108,8 @@ class SupabaseStoreService implements StoreService {
           .from('orders')
           .select('*, order_items(*)')
           .eq('store_id', sid)
-          .order('created_at', ascending: false);
+          .order('created_at', ascending: false)
+          .timeout(const Duration(seconds: 2));
       _orders = orderRows.map(_mapOrderRow).toList();
       _cloudSynced = true;
     } catch (_) {
@@ -214,36 +228,57 @@ class SupabaseStoreService implements StoreService {
 
   Future<void> _syncOrderToCloud(String storeId, Order order) async {
     try {
-      final inserted = await _client
-          .from('orders')
-          .insert({
-            'store_id': storeId,
-            'customer_name': order.customerName,
-            'customer_phone': order.customerPhone,
-            'customer_email': order.customerEmail,
-            'delivery_address': order.deliveryAddress,
-            'total_amount': order.totalAmount,
-            'payment_method': order.paymentMethod,
-            'status': order.status.name,
-          })
-          .select('id')
-          .single();
-
-      final cloudOrderId = inserted['id'] as String;
-      if (order.items.isNotEmpty) {
-        await _client.from('order_items').insert(
-              order.items
-                  .map((i) => {
-                        'order_id': cloudOrderId,
-                        'product_name': i.product.name,
-                        'product_price': i.product.price,
-                        'quantity': i.quantity,
-                      })
-                  .toList(),
-            );
-      }
+      // 1. Attempt atomic RPC checkout
+      await _client.rpc('create_order_with_items', params: {
+        'p_store_id': storeId,
+        'p_customer_name': order.customerName,
+        'p_customer_phone': order.customerPhone,
+        'p_customer_email': order.customerEmail,
+        'p_delivery_address': order.deliveryAddress,
+        'p_total_amount': order.totalAmount,
+        'p_payment_method': order.paymentMethod,
+        'p_items': order.items
+            .map((i) => {
+                  'product_name': i.product.name,
+                  'product_price': i.product.price,
+                  'quantity': i.quantity,
+                })
+            .toList(),
+      });
     } catch (_) {
-      // Kept in local Drift DB
+      // 2. Fallback to direct two-step insert if RPC is not deployed yet
+      try {
+        final inserted = await _client
+            .from('orders')
+            .insert({
+              'store_id': storeId,
+              'customer_name': order.customerName,
+              'customer_phone': order.customerPhone,
+              'customer_email': order.customerEmail,
+              'delivery_address': order.deliveryAddress,
+              'total_amount': order.totalAmount,
+              'payment_method': order.paymentMethod,
+              'status': order.status.name,
+            })
+            .select('id')
+            .single();
+
+        final cloudOrderId = inserted['id'] as String;
+        if (order.items.isNotEmpty) {
+          await _client.from('order_items').insert(
+                order.items
+                    .map((i) => {
+                          'order_id': cloudOrderId,
+                          'product_name': i.product.name,
+                          'product_price': i.product.price,
+                          'quantity': i.quantity,
+                        })
+                    .toList(),
+              );
+        }
+      } catch (_) {
+        // Kept in local Drift DB
+      }
     }
   }
 

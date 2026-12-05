@@ -26,7 +26,13 @@ final storeServiceProvider = Provider<StoreService>((ref) {
 @riverpod
 class ActiveStoreConfig extends _$ActiveStoreConfig {
   @override
-  StoreConfig build() => StoreConfig.sweetStore;
+  StoreConfig build() {
+    final service = ref.watch(storeServiceProvider);
+    if (service is SupabaseStoreService && service.fetchedStoreConfig != null) {
+      return service.fetchedStoreConfig!;
+    }
+    return StoreConfig.sweetStore;
+  }
 
   Future<void> switchStore(StoreConfig config) async {
     final service = ref.read(storeServiceProvider);

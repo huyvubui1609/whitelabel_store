@@ -74,6 +74,34 @@ class StoreConfig {
 
   String get primaryColorHex => primaryColor.toARGB32().toRadixString(16).toUpperCase();
 
+  factory StoreConfig.fromMap(Map<String, dynamic> map) {
+    final typeStr = (map['store_type'] as String?) ?? 'bakery';
+    final type = StoreType.values.firstWhere(
+      (t) => t.name == typeStr,
+      orElse: () => StoreType.bakery,
+    );
+    Color parseHex(String? hex, Color fallback) {
+      if (hex == null || hex.isEmpty) return fallback;
+      final clean = hex.replaceAll('#', '').replaceAll('0x', '');
+      final val = int.tryParse(clean, radix: 16);
+      if (val == null) return fallback;
+      return Color(clean.length <= 6 ? 0xFF000000 | val : val);
+    }
+    return StoreConfig(
+      storeName: (map['name'] as String?) ?? 'Sweet Store',
+      slogan: (map['slogan'] as String?) ?? '',
+      currencySymbol: (map['currency_symbol'] as String?) ?? '₫',
+      storeType: type,
+      primaryColor: parseHex(map['primary_color_hex'] as String?, const Color(0xFFE11D48)),
+      secondaryColor: parseHex(map['secondary_color_hex'] as String?, const Color(0xFFF59E0B)),
+      hotline: (map['hotline'] as String?) ?? '1900 6868',
+      address: (map['address'] as String?) ?? '',
+      bankName: (map['bank_name'] as String?) ?? 'Vietcombank (CN Bến Thành)',
+      bankAccountNumber: (map['bank_account_number'] as String?) ?? '0071 000 888 999',
+      bankAccountName: map['bank_account_name'] as String? ?? 'SWEET STORE CO LTD',
+    );
+  }
+
   // Preset 1: Cửa hàng bánh kẹo & đồ ngọt cao cấp (Rose Velvet & Honey Gold)
   static const StoreConfig sweetStore = StoreConfig(
     storeName: 'Sweet Store',
