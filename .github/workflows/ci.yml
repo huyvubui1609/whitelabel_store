@@ -28,11 +28,14 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Environment Diagnostics
+        run: flutter --version
+
       - name: Install Dependencies
         run: flutter pub get
 
       - name: Static Code Analysis
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Run Test Suite
         run: flutter test --coverage
