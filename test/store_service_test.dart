@@ -252,5 +252,102 @@ void main() {
       expect(service.orders.length, 1);
       expect(service.orders.first.customerName, 'Bakery Buyer');
     });
+
+    test('Atomically deducts stock quantity upon order creation', () async {
+      final initialProduct = service.products.first;
+      final initialStock = initialProduct.stockQuantity;
+
+      service.addToCart(initialProduct, quantity: 3);
+      service.createOrder(
+        customerName: 'Stock Tester',
+        customerPhone: '0988776655',
+        deliveryAddress: '123 Test Street',
+      );
+      await service.flush();
+
+      final updatedProduct =
+          service.products.firstWhere((p) => p.id == initialProduct.id);
+      expect(updatedProduct.stockQuantity, initialStock - 3);
+    });
+  });
+
+  group('Product Stock Threshold Tests', () {
+    test('isOutOfStock evaluates true when stock is 0 or negative', () {
+      const p1 = Product(
+        id: 'p1',
+        name: 'Item 1',
+        price: 100,
+        imageUrl: '',
+        description: '',
+        categoryId: 'c1',
+        stockQuantity: 0,
+      );
+      const p2 = Product(
+        id: 'p2',
+        name: 'Item 2',
+        price: 100,
+        imageUrl: '',
+        description: '',
+        categoryId: 'c1',
+        stockQuantity: -2,
+      );
+      const p3 = Product(
+        id: 'p3',
+        name: 'Item 3',
+        price: 100,
+        imageUrl: '',
+        description: '',
+        categoryId: 'c1',
+        stockQuantity: 1,
+      );
+
+      expect(p1.isOutOfStock, isTrue);
+      expect(p2.isOutOfStock, isTrue);
+      expect(p3.isOutOfStock, isFalse);
+    });
+
+    test('isLowStock evaluates true when 0 < stockQuantity <= 5', () {
+      const p0 = Product(
+        id: 'p0',
+        name: 'Item 0',
+        price: 100,
+        imageUrl: '',
+        description: '',
+        categoryId: 'c1',
+        stockQuantity: 0,
+      );
+      const p1 = Product(
+        id: 'p1',
+        name: 'Item 1',
+        price: 100,
+        imageUrl: '',
+        description: '',
+        categoryId: 'c1',
+        stockQuantity: 1,
+      );
+      const p5 = Product(
+        id: 'p5',
+        name: 'Item 5',
+        price: 100,
+        imageUrl: '',
+        description: '',
+        categoryId: 'c1',
+        stockQuantity: 5,
+      );
+      const p6 = Product(
+        id: 'p6',
+        name: 'Item 6',
+        price: 100,
+        imageUrl: '',
+        description: '',
+        categoryId: 'c1',
+        stockQuantity: 6,
+      );
+
+      expect(p0.isLowStock, isFalse); // out of stock, not just low
+      expect(p1.isLowStock, isTrue);
+      expect(p5.isLowStock, isTrue);
+      expect(p6.isLowStock, isFalse);
+    });
   });
 }

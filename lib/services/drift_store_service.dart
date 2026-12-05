@@ -219,6 +219,17 @@ class DriftStoreService implements StoreService {
         }));
 
     _orders = [order, ..._orders];
+    for (final item in itemsSnapshot) {
+      final pIdx = _products.indexWhere((p) => p.id == item.product.id);
+      if (pIdx >= 0) {
+        final cur = _products[pIdx];
+        final newStock = (cur.stockQuantity - item.quantity).clamp(0, 999999);
+        _products[pIdx] = cur.copyWith(
+          stockQuantity: newStock,
+          isAvailable: newStock > 0,
+        );
+      }
+    }
     _cartCache.clear();
     return order;
   }

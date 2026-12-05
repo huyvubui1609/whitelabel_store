@@ -230,6 +230,18 @@ class MockStoreService implements StoreService {
       paymentMethod: paymentMethod,
       createdAt: DateTime.now(),
     );
+    // Deduct stock for each cart item
+    for (final item in _cart) {
+      final pIdx = _products.indexWhere((p) => p.id == item.product.id);
+      if (pIdx >= 0) {
+        final cur = _products[pIdx];
+        final newStock = (cur.stockQuantity - item.quantity).clamp(0, 999999);
+        _products[pIdx] = cur.copyWith(
+          stockQuantity: newStock,
+          isAvailable: newStock > 0,
+        );
+      }
+    }
     _orders.insert(0, order);
     clearCart();
     return order;

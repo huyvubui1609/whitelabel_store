@@ -101,6 +101,7 @@ class SupabaseStoreService implements StoreService {
                 description: (r['description'] as String?) ?? '',
                 categoryId: (r['category_id'] as String?) ?? '',
                 isAvailable: (r['is_available'] as bool?) ?? true,
+                stockQuantity: (r['stock_quantity'] as num?)?.toInt() ?? 100,
               ))
           .toList();
 
@@ -155,6 +156,7 @@ class SupabaseStoreService implements StoreService {
         'price': product.price,
         'image_url': product.imageUrl,
         'is_available': product.isAvailable,
+        'stock_quantity': product.stockQuantity,
       }).catchError((_) {});
     }
   }
@@ -181,6 +183,7 @@ class SupabaseStoreService implements StoreService {
             if (_uuidRegex.hasMatch(product.categoryId))
               'category_id': product.categoryId,
             'is_available': product.isAvailable,
+            'stock_quantity': product.stockQuantity,
           })
           .eq('id', product.id)
           .catchError((_) {});
@@ -217,6 +220,17 @@ class SupabaseStoreService implements StoreService {
     );
     if (_cloudSynced) {
       _orders = [order, ..._orders];
+      for (final item in order.items) {
+        final pIdx = _products.indexWhere((p) => p.id == item.product.id);
+        if (pIdx >= 0) {
+          final cur = _products[pIdx];
+          final newStock = (cur.stockQuantity - item.quantity).clamp(0, 999999);
+          _products[pIdx] = cur.copyWith(
+            stockQuantity: newStock,
+            isAvailable: newStock > 0,
+          );
+        }
+      }
     }
 
     final sid = activeStoreId;
@@ -239,6 +253,7 @@ class SupabaseStoreService implements StoreService {
         'p_payment_method': order.paymentMethod,
         'p_items': order.items
             .map((i) => {
+                  'product_id': i.product.id,
                   'product_name': i.product.name,
                   'product_price': i.product.price,
                   'quantity': i.quantity,
@@ -403,6 +418,7 @@ class SupabaseStoreService implements StoreService {
 
     return Order(
       id: r['id'] as String,
+      orderCode: r['order_code'] as String?,
       customerName: (r['customer_name'] as String?) ?? '',
       customerPhone: (r['customer_phone'] as String?) ?? '',
       customerEmail: r['customer_email'] as String?,

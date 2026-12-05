@@ -4,6 +4,7 @@ import '../../models/order.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/store_config_provider.dart';
+import '../../widgets/vietqr_card.dart';
 
 /// Screen handling customer checkout, phone & email validation, payment selection, and order creation.
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -37,11 +38,34 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return;
     }
 
-    if (ref.read(cartNotifierProvider).isEmpty) {
+    final cartItems = ref.read(cartNotifierProvider);
+    if (cartItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Giỏ hàng của bạn đang trống!')),
       );
       return;
+    }
+
+    // Validate inventory stock prior to placement
+    for (final item in cartItems) {
+      if (item.product.isOutOfStock) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'Sản phẩm "${item.product.name}" đã hết hàng! Vui lòng cập nhật giỏ.'),
+          ),
+        );
+        return;
+      }
+      if (item.quantity > item.product.stockQuantity) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'Sản phẩm "${item.product.name}" chỉ còn ${item.product.stockQuantity} món trong kho.'),
+          ),
+        );
+        return;
+      }
     }
 
     setState(() => _isSubmitting = true);
@@ -80,51 +104,66 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Cảm ơn bạn đã mua hàng tại ${config.storeName}!',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Mã đơn hàng: #${order.id}',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(
-                      'Tổng thanh toán: ${order.totalAmount.toStringAsFixed(0)} $currency'),
-                  const SizedBox(height: 4),
-                  Text(
-                      'Email nhận hóa đơn: ${order.customerEmail ?? "Không có"}'),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Phương thức: ${_paymentMethod == "cod" ? "Tiền mặt khi nhận hàng (COD)" : "Chuyển khoản ngân hàng"}',
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Cảm ơn bạn đã mua hàng tại ${config.storeName}!',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Mã đơn hàng: ${order.displayCode}',
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text(
+                          'Tổng thanh toán: ${order.totalAmount.toStringAsFixed(0)} $currency'),
+                      const SizedBox(height: 4),
+                      Text(
+                          'Email nhận hóa đơn: ${order.customerEmail ?? "Không có"}'),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Phương thức: ${_paymentMethod == "cod" ? "Tiền mặt khi nhận hàng (COD)" : "Chuyển khoản ngân hàng (VietQR)"}',
+                      ),
+                    ],
+                  ),
+                ),
+                if (_paymentMethod == 'bank_transfer') ...[
+                  const SizedBox(height: 16),
+                  VietQrCard(
+                    config: config,
+                    amount: order.totalAmount,
+                    orderCode: order.displayCode,
+                    compact: true,
                   ),
                 ],
-              ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Đơn hàng đã được chuyển đến bộ phận quản trị để xử lý giao hàng.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            const Text(
-              'Đơn hàng đã được chuyển đến bộ phận quản trị để xử lý giao hàng.',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ],
+          ),
         ),
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              minimumSize: const Size(120, 44),
             ),
             onPressed: () {
               Navigator.of(ctx).pop(); // close dialog
@@ -348,30 +387,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
 
               if (_paymentMethod == 'bank_transfer')
-                Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.shade50,
-                    border: Border.all(color: Colors.amber.shade300),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Thông tin tài khoản thụ hưởng:',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
-                      const SizedBox(height: 4),
-                      Text('Ngân hàng: ${config.bankName}'),
-                      Text('Số tài khoản: ${config.bankAccountNumber}'),
-                      Text(
-                          'Chủ tài khoản: ${config.bankAccountName ?? config.storeName.toUpperCase()}'),
-                      const Text('Nội dung: [Số điện thoại của bạn]'),
-                    ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 8),
+                  child: VietQrCard(
+                    config: config,
+                    amount: total,
+                    orderCode: _phoneController.text.trim().isNotEmpty
+                        ? 'DH${_phoneController.text.trim()}'
+                        : 'THANHTOANDONHANG',
                   ),
                 ),
 

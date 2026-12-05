@@ -29,6 +29,55 @@ void main() {
       expect(config.bankName, 'Techcombank');
       expect(config.bankAccountNumber, '1903001122');
       expect(config.bankAccountName, 'BAKERY LTD');
+      expect(config.bankAccountHolder, 'BAKERY LTD');
+      expect(config.bankCode, 'VCB'); // default if not in map
+      expect(config.hasBankConfig, isTrue);
+    });
+
+    test('correctly parses bank_code and bank_account_holder from map', () {
+      final map = {
+        'name': 'Cloud Coffee',
+        'bank_code': 'TCB',
+        'bank_account_number': '987654321',
+        'bank_account_holder': 'AURA COFFEE LTD',
+      };
+
+      final config = StoreConfig.fromMap(map);
+      expect(config.bankCode, 'TCB');
+      expect(config.bankAccountNumber, '987654321');
+      expect(config.bankAccountHolder, 'AURA COFFEE LTD');
+      expect(config.hasBankConfig, isTrue);
+    });
+
+    test('generates valid VietQR Napas 247 URL', () {
+      const config = StoreConfig(
+        storeName: 'Test Store',
+        slogan: 'Test',
+        bankCode: 'MB',
+        bankAccountNumber: '0987 654 321',
+        bankAccountHolder: 'NGUYEN VAN A',
+      );
+
+      final url = config.buildVietQrUrl(
+        amount: 250000,
+        orderCode: 'ORD-123456',
+      );
+
+      expect(
+        url,
+        'https://img.vietqr.io/image/MB-0987654321-compact2.png?amount=250000&addInfo=ORD-123456&accountName=NGUYEN%20VAN%20A',
+      );
+    });
+
+    test('hasBankConfig returns false when bank credentials are empty', () {
+      const config = StoreConfig(
+        storeName: 'No Bank Store',
+        slogan: 'Test',
+        bankCode: '',
+        bankAccountNumber: '',
+      );
+
+      expect(config.hasBankConfig, isFalse);
     });
 
     test('falls back gracefully on empty or malformed color hex', () {

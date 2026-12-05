@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,6 +13,7 @@ import '../../providers/catalog_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/store_config_provider.dart';
 import '../../services/supabase_store_service.dart';
+import '../../widgets/pos_receipt_dialog.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -25,6 +26,8 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   int _selectedTabIndex = 0;
   RealtimeChannel? _ordersChannel;
+  Order? _activeAlertOrder;
+  String _stockFilter = 'all';
 
   @override
   void initState() {
@@ -33,17 +36,30 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     if (service is SupabaseStoreService) {
       _ordersChannel = service.subscribeToOrders((newOrder) {
         if (!mounted) return;
-        ref.invalidate(ordersNotifierProvider);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Đơn hàng mới #${newOrder.id} — Khách: ${newOrder.customerName}',
-            ),
-            duration: const Duration(seconds: 4),
-          ),
-        );
+        _triggerNewOrderAlert(newOrder);
       });
     }
+  }
+
+  void _triggerNewOrderAlert(Order newOrder) {
+    // 1. Audio chime & tactile haptic alert for staff
+    SystemSound.play(SystemSoundType.alert);
+    HapticFeedback.heavyImpact();
+
+    // 2. Refresh orders and overview metrics in realtime
+    ref.invalidate(ordersNotifierProvider);
+
+    // 3. Show top floating alert banner
+    setState(() {
+      _activeAlertOrder = newOrder;
+    });
+
+    // Auto-dismiss after 10 seconds
+    Future.delayed(const Duration(seconds: 10), () {
+      if (mounted && _activeAlertOrder?.id == newOrder.id) {
+        setState(() => _activeAlertOrder = null);
+      }
+    });
   }
 
   @override
@@ -81,29 +97,20 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          PopupMenuButton<StoreConfig>(
-            icon: const Icon(Icons.store),
-            tooltip: 'Chọn cấu hình White-Label',
-            onSelected: (selected) {
-              ref
-                  .read(activeStoreConfigProvider.notifier)
-                  .switchStore(selected);
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(
-                value: StoreConfig.sweetStore,
-                child: Text('Tiệm Bánh Kẹo (Sweet Store)'),
-              ),
-              PopupMenuItem(
-                value: StoreConfig.coffeeShop,
-                child: Text('Quán Cà Phê (Aura Coffee)'),
-              ),
-              PopupMenuItem(
-                value: StoreConfig.fashionStore,
-                child: Text('Shop Thời Trang (Urban Style)'),
-              ),
-            ],
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colorScheme.onSurface,
+              side: BorderSide(color: colorScheme.outlineVariant),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            ),
+            icon: Icon(Icons.storefront, size: 18, color: config.primaryColor),
+            label: Text(
+              config.storeName,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            onPressed: () => _showStoreSwitcherDialog(context, config),
           ),
+          const SizedBox(width: 8),
           if (SupabaseConfig.isConfigured)
             IconButton(
               icon: const Icon(Icons.logout),
@@ -145,66 +152,72 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               ],
             )
           : null,
-      body: isMobile
-          ? IndexedStack(
-              index: _selectedTabIndex,
-              children: [
-                _buildOverviewTab(config),
-                _buildProductManagementTab(config),
-                _buildOrderManagementTab(config),
-              ],
-            )
-          : Row(
-              children: [
-                // Desktop Navigation Rail
-                NavigationRail(
-                  selectedIndex: _selectedTabIndex,
-                  onDestinationSelected: (index) {
-                    setState(() => _selectedTabIndex = index);
-                  },
-                  labelType: NavigationRailLabelType.all,
-                  minWidth: 90,
-                  destinations: [
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.dashboard_outlined),
-                      selectedIcon: Icon(Icons.dashboard),
-                      label: Text('Tổng quan'),
+      body: Stack(
+        children: [
+          isMobile
+              ? IndexedStack(
+                  index: _selectedTabIndex,
+                  children: [
+                    _buildOverviewTab(config),
+                    _buildProductManagementTab(config),
+                    _buildOrderManagementTab(config),
+                  ],
+                )
+              : Row(
+                  children: [
+                    // Desktop Navigation Rail
+                    NavigationRail(
+                      selectedIndex: _selectedTabIndex,
+                      onDestinationSelected: (index) {
+                        setState(() => _selectedTabIndex = index);
+                      },
+                      labelType: NavigationRailLabelType.all,
+                      minWidth: 90,
+                      destinations: [
+                        const NavigationRailDestination(
+                          icon: Icon(Icons.dashboard_outlined),
+                          selectedIcon: Icon(Icons.dashboard),
+                          label: Text('Tổng quan'),
+                        ),
+                        const NavigationRailDestination(
+                          icon: Icon(Icons.inventory_2_outlined),
+                          selectedIcon: Icon(Icons.inventory_2),
+                          label: Text('Sản phẩm'),
+                        ),
+                        NavigationRailDestination(
+                          icon: Badge(
+                            label:
+                                Text('${ref.watch(ordersNotifierProvider).length}'),
+                            child: const Icon(Icons.receipt_long_outlined),
+                          ),
+                          selectedIcon: Badge(
+                            label:
+                                Text('${ref.watch(ordersNotifierProvider).length}'),
+                            child: const Icon(Icons.receipt_long),
+                          ),
+                          label: const Text('Đơn hàng'),
+                        ),
+                      ],
                     ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.inventory_2_outlined),
-                      selectedIcon: Icon(Icons.inventory_2),
-                      label: Text('Sản phẩm'),
-                    ),
-                    NavigationRailDestination(
-                      icon: Badge(
-                        label:
-                            Text('${ref.watch(ordersNotifierProvider).length}'),
-                        child: const Icon(Icons.receipt_long_outlined),
+                    const VerticalDivider(thickness: 1, width: 1),
+
+                    // Main Admin Content Area
+                    Expanded(
+                      child: IndexedStack(
+                        index: _selectedTabIndex,
+                        children: [
+                          _buildOverviewTab(config),
+                          _buildProductManagementTab(config),
+                          _buildOrderManagementTab(config),
+                        ],
                       ),
-                      selectedIcon: Badge(
-                        label:
-                            Text('${ref.watch(ordersNotifierProvider).length}'),
-                        child: const Icon(Icons.receipt_long),
-                      ),
-                      label: const Text('Đơn hàng'),
                     ),
                   ],
                 ),
-                const VerticalDivider(thickness: 1, width: 1),
-
-                // Main Admin Content Area
-                Expanded(
-                  child: IndexedStack(
-                    index: _selectedTabIndex,
-                    children: [
-                      _buildOverviewTab(config),
-                      _buildProductManagementTab(config),
-                      _buildOrderManagementTab(config),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          if (_activeAlertOrder != null)
+            _buildRealtimeAlertBanner(_activeAlertOrder!, config),
+        ],
+      ),
     );
   }
 
@@ -373,6 +386,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final products = ref.watch(productsProvider());
     final colorScheme = Theme.of(context).colorScheme;
 
+    final lowStockCount = products.where((p) => p.isLowStock).length;
+    final outOfStockCount = products.where((p) => p.isOutOfStock).length;
+
+    final displayedProducts = products.where((p) {
+      if (_stockFilter == 'low') return p.isLowStock;
+      if (_stockFilter == 'out') return p.isOutOfStock;
+      return true;
+    }).toList();
+
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -397,17 +419,54 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          // Stock status filter chips
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text('Tất cả (${products.length})'),
+                selected: _stockFilter == 'all',
+                onSelected: (_) => setState(() => _stockFilter = 'all'),
+              ),
+              ChoiceChip(
+                avatar: const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: Colors.amber,
+                ),
+                label: Text('Sắp hết hàng ($lowStockCount)'),
+                selected: _stockFilter == 'low',
+                selectedColor: Colors.amber.shade100,
+                onSelected: (_) => setState(() => _stockFilter = 'low'),
+              ),
+              ChoiceChip(
+                avatar: const Icon(
+                  Icons.error_outline,
+                  size: 16,
+                  color: Colors.red,
+                ),
+                label: Text('Hết hàng ($outOfStockCount)'),
+                selected: _stockFilter == 'out',
+                selectedColor: Colors.red.shade100,
+                onSelected: (_) => setState(() => _stockFilter = 'out'),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           Expanded(
-            child: products.isEmpty
-                ? const Center(child: Text('Chưa có sản phẩm nào'))
+            child: displayedProducts.isEmpty
+                ? const Center(
+                    child: Text('Không có sản phẩm nào phù hợp bộ lọc'),
+                  )
                 : Card(
                     child: ListView.separated(
-                      itemCount: products.length,
+                      itemCount: displayedProducts.length,
                       separatorBuilder: (context, index) =>
                           const Divider(height: 1),
                       itemBuilder: (context, index) {
-                        final product = products[index];
+                        final product = displayedProducts[index];
                         return ListTile(
                           leading: ClipRRect(
                             borderRadius: BorderRadius.circular(6),
@@ -436,12 +495,22 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                               ),
                             ),
                           ),
-                          title: Text(product.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text(
-                            '${product.price.toStringAsFixed(0)} ${config.currencySymbol} • Danh mục: ${product.categoryId}',
+                          title: Text(
+                            product.name,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold),
                           ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${product.price.toStringAsFixed(0)} ${config.currencySymbol} • Danh mục: ${product.categoryId}',
+                              ),
+                              const SizedBox(height: 4),
+                              _buildAdminStockBadge(product),
+                            ],
+                          ),
+                          isThreeLine: true,
                           trailing: IconButton(
                             icon: const Icon(Icons.delete_outline,
                                 color: Colors.red),
@@ -492,6 +561,64 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAdminStockBadge(Product product) {
+    if (product.isOutOfStock) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.red.shade50,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: Colors.red.shade300),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 12, color: Colors.red.shade700),
+            const SizedBox(width: 4),
+            Text(
+              'HẾT HÀNG (Kho: 0)',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.red.shade800,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (product.isLowStock) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.amber.shade50,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: Colors.amber.shade300),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.warning_amber_rounded,
+                size: 12, color: Colors.amber.shade800),
+            const SizedBox(width: 4),
+            Text(
+              'CẢNH BÁO: Còn ${product.stockQuantity} món',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: Colors.amber.shade900,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Text(
+      'Tồn kho: ${product.stockQuantity}',
+      style: const TextStyle(fontSize: 11, color: Colors.black54),
     );
   }
 
@@ -556,29 +683,47 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                 color: _getStatusColor(order.status), size: 20),
                           ),
                           title: Text(
-                            '${order.id} — ${order.customerName} (${order.customerPhone})',
+                            '${order.displayCode} — ${order.customerName} (${order.customerPhone})',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(
-                            'Địa chỉ: ${order.deliveryAddress}\nTổng tiền: ${order.totalAmount.toStringAsFixed(0)} ${config.currencySymbol}',
+                            'Địa chỉ: ${order.deliveryAddress}\nTổng tiền: ${order.totalAmount.toStringAsFixed(0)} ${config.currencySymbol} • TT: ${order.paymentMethod == 'bank_transfer' ? 'Chuyển khoản (VietQR)' : 'Tiền mặt (COD)'}',
                           ),
                           isThreeLine: true,
-                          trailing: DropdownButton<OrderStatus>(
-                            value: order.status,
-                            underline: const SizedBox(),
-                            onChanged: (newStatus) {
-                              if (newStatus != null) {
-                                ref
-                                    .read(ordersNotifierProvider.notifier)
-                                    .updateStatus(order.id, newStatus);
-                              }
-                            },
-                            items: OrderStatus.values.map((status) {
-                              return DropdownMenuItem(
-                                value: status,
-                                child: Text(_getStatusText(status)),
-                              );
-                            }).toList(),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.receipt_long,
+                                    color: Colors.blueGrey),
+                                tooltip: 'In phiếu giao hàng (POS)',
+                                onPressed: () {
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) =>
+                                        PosReceiptDialog(order: order),
+                                  );
+                                },
+                              ),
+                              const SizedBox(width: 6),
+                              DropdownButton<OrderStatus>(
+                                value: order.status,
+                                underline: const SizedBox(),
+                                onChanged: (newStatus) {
+                                  if (newStatus != null) {
+                                    ref
+                                        .read(ordersNotifierProvider.notifier)
+                                        .updateStatus(order.id, newStatus);
+                                  }
+                                },
+                                items: OrderStatus.values.map((status) {
+                                  return DropdownMenuItem(
+                                    value: status,
+                                    child: Text(_getStatusText(status)),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -634,6 +779,227 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         return 'Đã hủy';
     }
   }
+
+  Widget _buildRealtimeAlertBanner(Order order, StoreConfig config) {
+    return Positioned(
+      top: 16,
+      left: 16,
+      right: 16,
+      child: Material(
+        elevation: 8,
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFF1E293B), // High-contrast slate
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: config.secondaryColor, width: 2),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: config.secondaryColor.withAlpha(50),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.notifications_active,
+                  color: config.secondaryColor,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          'ĐƠN HÀNG MỚI: ${order.displayCode}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade700,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            '${order.totalAmount.toStringAsFixed(0)} ${config.currencySymbol}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Khách: ${order.customerName} (${order.customerPhone}) • ${order.items.length} món',
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 12),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: config.primaryColor,
+                  foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                onPressed: () {
+                  setState(() {
+                    _activeAlertOrder = null;
+                    _selectedTabIndex = 2; // Jump to Orders tab
+                  });
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => PosReceiptDialog(order: order),
+                  );
+                },
+                icon: const Icon(Icons.receipt_long, size: 16),
+                label: const Text(
+                  'Xem chi tiết ngay',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                icon: const Icon(Icons.close, color: Colors.white70, size: 18),
+                tooltip: 'Đóng thông báo',
+                onPressed: () => setState(() => _activeAlertOrder = null),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showStoreSwitcherDialog(
+    BuildContext context,
+    StoreConfig currentConfig,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.storefront, color: Colors.blueGrey),
+            SizedBox(width: 8),
+            Text('Chuyển đổi thương hiệu (Multi-Store)'),
+          ],
+        ),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Chọn thương hiệu để điều hành. Giao diện, danh mục, sản phẩm, đơn hàng và tài khoản ngân hàng thụ hưởng sẽ đồng bộ tức thì.',
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+                const SizedBox(height: 16),
+                ...[
+                  StoreConfig.sweetStore,
+                  StoreConfig.coffeeShop,
+                  StoreConfig.fashionStore,
+                  StoreConfig.groceryStore,
+                ].map((store) {
+                  final isSelected = store.storeName == currentConfig.storeName;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? store.primaryColor.withAlpha(20)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isSelected
+                            ? store.primaryColor
+                            : Colors.grey.shade300,
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: store.primaryColor,
+                        child: Icon(
+                          store.storeType == StoreType.bakery
+                              ? Icons.cake
+                              : store.storeType == StoreType.coffee
+                                  ? Icons.local_cafe
+                                  : store.storeType == StoreType.fashion
+                                      ? Icons.checkroom
+                                      : Icons.local_grocery_store,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        store.storeName,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isSelected ? store.primaryColor : Colors.black87,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${store.slogan}\nNgân hàng: ${store.bankCode} - ${store.bankAccountNumber} (${store.bankAccountHolder})',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      trailing: isSelected
+                          ? Icon(Icons.check_circle, color: store.primaryColor)
+                          : null,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        ref
+                            .read(activeStoreConfigProvider.notifier)
+                            .switchStore(store);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Đã chuyển sang: ${store.storeName}'),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Đóng'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AddProductDialog extends StatefulWidget {
@@ -658,6 +1024,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
+  final _stockController = TextEditingController(text: '100');
   final _descController = TextEditingController();
   Uint8List? _pickedImageBytes;
   String _pickedImageExt = 'jpg';
@@ -667,6 +1034,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
   void dispose() {
     _nameController.dispose();
     _priceController.dispose();
+    _stockController.dispose();
     _descController.dispose();
     super.dispose();
   }
@@ -710,6 +1078,7 @@ class _AddProductDialogState extends State<_AddProductDialog> {
       imageUrl: imageUrl,
       description: _descController.text.trim(),
       categoryId: widget.defaultCategoryId,
+      stockQuantity: int.tryParse(_stockController.text.trim()) ?? 100,
     );
     widget.onSave(newProduct);
     Navigator.pop(context);
@@ -753,6 +1122,22 @@ class _AddProductDialogState extends State<_AddProductDialog> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
+                  controller: _stockController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Số lượng tồn kho',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) {
+                    final qty = int.tryParse(v?.trim() ?? '');
+                    if (qty == null || qty < 0) {
+                      return 'Vui lòng nhập số lượng tồn kho hợp lệ (>= 0)';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
                   controller: _descController,
                   maxLines: 2,
                   decoration: const InputDecoration(
@@ -789,10 +1174,12 @@ class _AddProductDialogState extends State<_AddProductDialog> {
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
           onPressed: _isUploading ? null : () => Navigator.pop(context),
           child: const Text('Hủy'),
         ),
         ElevatedButton(
+          style: ElevatedButton.styleFrom(minimumSize: const Size(80, 44)),
           onPressed: _isUploading ? null : _save,
           child: _isUploading
               ? const SizedBox(

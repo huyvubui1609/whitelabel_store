@@ -24,8 +24,15 @@ class ProductDetailScreen extends ConsumerStatefulWidget {
 class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   int _quantity = 1;
 
+  @override
+  void initState() {
+    super.initState();
+    _quantity = widget.product.isOutOfStock ? 0 : 1;
+  }
+
   void _incrementQuantity() {
-    if (_quantity < 99) {
+    final maxStock = widget.product.stockQuantity;
+    if (_quantity < maxStock && _quantity < 99) {
       setState(() => _quantity++);
     }
   }
@@ -37,6 +44,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   }
 
   void _addToCart({bool navigateToCheckout = false}) {
+    if (widget.product.isOutOfStock) return;
+
     ref
         .read(cartNotifierProvider.notifier)
         .addItem(widget.product, quantity: _quantity);
@@ -156,16 +165,29 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.primary,
-                            side: BorderSide(color: colorScheme.primary),
+                            side: BorderSide(
+                              color: widget.product.isOutOfStock
+                                  ? Colors.grey.shade400
+                                  : colorScheme.primary,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          onPressed: () => _addToCart(navigateToCheckout: false),
-                          icon: const Icon(Icons.add_shopping_cart, size: 20),
-                          label: const Text(
-                            'Thêm vào giỏ',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                          onPressed: widget.product.isOutOfStock
+                              ? null
+                              : () => _addToCart(navigateToCheckout: false),
+                          icon: Icon(
+                            widget.product.isOutOfStock
+                                ? Icons.block
+                                : Icons.add_shopping_cart,
+                            size: 20,
+                          ),
+                          label: Text(
+                            widget.product.isOutOfStock
+                                ? 'Tạm hết hàng'
+                                : 'Thêm vào giỏ',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -184,7 +206,9 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          onPressed: () => _addToCart(navigateToCheckout: true),
+                          onPressed: widget.product.isOutOfStock
+                              ? null
+                              : () => _addToCart(navigateToCheckout: true),
                           icon: const Icon(Icons.flash_on, size: 20),
                           label: const Text(
                             'Mua ngay',
@@ -200,7 +224,62 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     );
   }
 
+  Widget _buildStockBadge() {
+    if (widget.product.isOutOfStock) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade200,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.grey.shade400),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.inventory_2_outlined, size: 14, color: Colors.grey.shade700),
+            const SizedBox(width: 4),
+            Text(
+              'Tạm hết hàng',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey.shade800,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (widget.product.isLowStock) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.amber.shade50,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.amber.shade300),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.warning_amber_rounded, size: 14, color: Colors.amber.shade800),
+            const SizedBox(width: 4),
+            Text(
+              'Chỉ còn ${widget.product.stockQuantity} món',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.amber.shade900,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
   Widget _buildQuantitySelector() {
+    final isOutOfStock = widget.product.isOutOfStock;
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: Colors.grey.shade300),
@@ -215,7 +294,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             child: IconButton(
               padding: EdgeInsets.zero,
               icon: const Icon(Icons.remove, size: 18),
-              onPressed: _quantity > 1 ? _decrementQuantity : null,
+              onPressed: !isOutOfStock && _quantity > 1 ? _decrementQuantity : null,
             ),
           ),
           Container(
@@ -234,7 +313,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             child: IconButton(
               padding: EdgeInsets.zero,
               icon: const Icon(Icons.add, size: 18),
-              onPressed: _incrementQuantity,
+              onPressed: !isOutOfStock &&
+                      _quantity < widget.product.stockQuantity &&
+                      _quantity < 99
+                  ? _incrementQuantity
+                  : null,
             ),
           ),
         ],
@@ -301,13 +384,19 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      '${widget.product.price.toStringAsFixed(0)} $currency',
-                      style: TextStyle(
-                        color: colorScheme.primary,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          '${widget.product.price.toStringAsFixed(0)} $currency',
+                          style: TextStyle(
+                            color: colorScheme.primary,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        _buildStockBadge(),
+                      ],
                     ),
                     const SizedBox(height: 20),
                     const Divider(),
@@ -336,17 +425,30 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: colorScheme.primary,
-                                side: BorderSide(color: colorScheme.primary),
+                                side: BorderSide(
+                                  color: widget.product.isOutOfStock
+                                      ? Colors.grey.shade400
+                                      : colorScheme.primary,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
-                              onPressed: () =>
-                                  _addToCart(navigateToCheckout: false),
-                              icon: const Icon(Icons.add_shopping_cart, size: 20),
-                              label: const Text(
-                                'Thêm vào giỏ',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                              onPressed: widget.product.isOutOfStock
+                                  ? null
+                                  : () =>
+                                      _addToCart(navigateToCheckout: false),
+                              icon: Icon(
+                                widget.product.isOutOfStock
+                                    ? Icons.block
+                                    : Icons.add_shopping_cart,
+                                size: 20,
+                              ),
+                              label: Text(
+                                widget.product.isOutOfStock
+                                    ? 'Tạm hết hàng'
+                                    : 'Thêm vào giỏ',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -363,8 +465,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                               ),
-                              onPressed: () =>
-                                  _addToCart(navigateToCheckout: true),
+                              onPressed: widget.product.isOutOfStock
+                                  ? null
+                                  : () =>
+                                      _addToCart(navigateToCheckout: true),
                               icon: const Icon(Icons.flash_on, size: 20),
                               label: const Text(
                                 'Mua ngay',
@@ -453,13 +557,19 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  '${widget.product.price.toStringAsFixed(0)} $currency',
-                  style: TextStyle(
-                    color: colorScheme.primary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      '${widget.product.price.toStringAsFixed(0)} $currency',
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    _buildStockBadge(),
+                  ],
                 ),
                 const SizedBox(height: 24),
                 const Divider(),

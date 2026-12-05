@@ -33,27 +33,74 @@ class ProductCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Container(
-                color: colorScheme.surfaceContainerHighest,
-                width: double.infinity,
-                child: CachedNetworkImage(
-                  imageUrl: product.imageUrl,
-                  fit: BoxFit.cover,
-                  placeholder: (ctx, url) => const Center(
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                  errorWidget: (ctx, url, err) => Container(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Container(
                     color: colorScheme.surfaceContainerHighest,
-                    child: const Center(
-                      child: Icon(Icons.broken_image,
-                          size: 40, color: Colors.grey),
+                    width: double.infinity,
+                    child: CachedNetworkImage(
+                      imageUrl: product.imageUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (ctx, url) => const Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                      errorWidget: (ctx, url, err) => Container(
+                        color: colorScheme.surfaceContainerHighest,
+                        child: const Center(
+                          child: Icon(Icons.broken_image,
+                              size: 40, color: Colors.grey),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (product.isOutOfStock)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withAlpha(160),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'Hết hàng',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (product.isLowStock)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade800,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'Chỉ còn ${product.stockQuantity} món',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             Padding(
@@ -82,16 +129,23 @@ class ProductCard extends StatelessWidget {
                         height: 44,
                         child: IconButton(
                           padding: EdgeInsets.zero,
-                          tooltip: 'Thêm vào giỏ',
-                          onPressed: onAddToCart,
+                          tooltip: product.isOutOfStock
+                              ? 'Tạm hết hàng'
+                              : 'Thêm vào giỏ',
+                          onPressed: product.isOutOfStock ? null : onAddToCart,
                           icon: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: primaryColor,
+                              color: product.isOutOfStock
+                                  ? Colors.grey.shade400
+                                  : primaryColor,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.add,
-                                size: 16, color: Colors.white),
+                            child: Icon(
+                              product.isOutOfStock ? Icons.block : Icons.add,
+                              size: 16,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),

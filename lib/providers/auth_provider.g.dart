@@ -6,7 +6,7 @@ part of 'auth_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$merchantAuthHash() => r'e54770d9f31f8964c900b538a5dfc33cdb69dd1b';
+String _$merchantAuthHash() => r'52bcceafa4dcf8bfefcbc500baa2d0717cfc1497';
 
 /// See also [MerchantAuth].
 @ProviderFor(MerchantAuth)

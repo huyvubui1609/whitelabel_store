@@ -28,10 +28,12 @@ class ActiveStoreConfig extends _$ActiveStoreConfig {
   @override
   StoreConfig build() {
     final service = ref.watch(storeServiceProvider);
+    StoreConfig activeConfig = StoreConfig.sweetStore;
     if (service is SupabaseStoreService && service.fetchedStoreConfig != null) {
-      return service.fetchedStoreConfig!;
+      activeConfig = service.fetchedStoreConfig!;
     }
-    return StoreConfig.sweetStore;
+    StoreConfig.active = activeConfig;
+    return activeConfig;
   }
 
   Future<void> switchStore(StoreConfig config) async {
@@ -43,6 +45,7 @@ class ActiveStoreConfig extends _$ActiveStoreConfig {
     } else {
       service.loadSampleDataFor(config.storeType);
     }
+    StoreConfig.active = config;
     state = config;
     // Invalidate catalog, cart, and orders after store data is loaded
     ref.invalidate(categoriesProvider);

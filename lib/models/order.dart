@@ -31,6 +31,7 @@ class Order {
   final OrderStatus status;
   final String paymentMethod;
   final DateTime createdAt;
+  final String? orderCode;
 
   const Order({
     required this.id,
@@ -43,5 +44,13 @@ class Order {
     this.status = OrderStatus.pending,
     this.paymentMethod = 'cod',
     required this.createdAt,
+    this.orderCode,
   });
+
+  String get displayCode {
+    if (orderCode != null && orderCode!.isNotEmpty) return orderCode!;
+    if (id.startsWith('ORD-')) return id;
+    final prefix = id.length >= 6 ? id.substring(0, 6).toUpperCase() : id.toUpperCase();
+    return 'ORD-$prefix';
+  }
 }
