@@ -203,6 +203,10 @@ void main() {
         deliveryAddress: '12 Nguyễn Trãi',
       );
       service.updateOrderStatus(order.id, OrderStatus.shipping);
+      expect(
+        service.orders.firstWhere((o) => o.id == order.id).paymentMethod,
+        'cod',
+      );
       await service.flush();
 
       final reloaded = DriftStoreService(db);
@@ -215,6 +219,10 @@ void main() {
       expect(
         reloaded.orders.firstWhere((o) => o.id == order.id).status,
         OrderStatus.shipping,
+      );
+      expect(
+        reloaded.orders.firstWhere((o) => o.id == order.id).paymentMethod,
+        'cod',
       );
 
       reloaded.deleteProduct('custom_1');

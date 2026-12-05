@@ -403,13 +403,41 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                 color: Colors.red),
                             tooltip: 'Xóa sản phẩm',
                             onPressed: () {
-                              ref
-                                  .read(storeServiceProvider)
-                                  .deleteProduct(product.id);
-                              ref.invalidate(productsProvider);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                    content: Text('Đã xóa ${product.name}')),
+                              showDialog(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Xác nhận xóa sản phẩm'),
+                                  content: Text(
+                                    'Bạn có chắc chắn muốn xóa "${product.name}" không? Thao tác này không thể hoàn tác.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx),
+                                      child: const Text('Hủy'),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.red,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      onPressed: () {
+                                        Navigator.pop(ctx);
+                                        ref
+                                            .read(storeServiceProvider)
+                                            .deleteProduct(product.id);
+                                        ref.invalidate(productsProvider);
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content:
+                                                Text('Đã xóa ${product.name}'),
+                                          ),
+                                        );
+                                      },
+                                      child: const Text('Xóa'),
+                                    ),
+                                  ],
+                                ),
                               );
                             },
                           ),

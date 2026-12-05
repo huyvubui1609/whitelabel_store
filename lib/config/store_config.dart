@@ -17,6 +17,9 @@ class StoreConfig {
   final Color secondaryColor;
   final String hotline;
   final String address;
+  final String bankName;
+  final String bankAccountNumber;
+  final String? bankAccountName;
 
   const StoreConfig({
     required this.storeName,
@@ -27,6 +30,9 @@ class StoreConfig {
     this.secondaryColor = const Color(0xFFFF8F00),
     this.hotline = '1900 6868',
     this.address = '123 Phố Ẩm Thực, TP. HCM',
+    this.bankName = 'Vietcombank (Chi nhánh TP. HCM)',
+    this.bankAccountNumber = '0123 456 789',
+    this.bankAccountName,
   });
 
   ThemeData get themeData => ThemeData(
@@ -59,6 +65,8 @@ class StoreConfig {
     storeType: StoreType.bakery,
     primaryColor: Color(0xFFD81B60),
     secondaryColor: Color(0xFFFF8F00),
+    bankName: 'Vietcombank (CN Bến Thành)',
+    bankAccountNumber: '0071 000 888 999',
   );
 
   // Preset 2: Quán Cà phê & Đồ uống
@@ -68,6 +76,8 @@ class StoreConfig {
     storeType: StoreType.coffee,
     primaryColor: Color(0xFF5D4037),
     secondaryColor: Color(0xFF8D6E63),
+    bankName: 'Techcombank (CN Sài Gòn)',
+    bankAccountNumber: '1903 888 666 001',
   );
 
   // Preset 3: Cửa hàng thời trang
@@ -77,5 +87,7 @@ class StoreConfig {
     storeType: StoreType.fashion,
     primaryColor: Color(0xFF212121),
     secondaryColor: Color(0xFF757575),
+    bankName: 'MB Bank (CN Hội Sở)',
+    bankAccountNumber: '8888 6666 9999',
   );
 }

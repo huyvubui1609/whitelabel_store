@@ -72,7 +72,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           children: [
             Icon(Icons.check_circle, color: Colors.green, size: 28),
             SizedBox(width: 8),
-            Text('Đặt hàng thành công!'),
+            Expanded(
+              child: Text(
+                'Đặt hàng thành công!',
+                style: TextStyle(fontSize: 18),
+              ),
+            ),
           ],
         ),
         content: Column(
@@ -147,6 +152,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         title: const Text('Xác nhận & Thanh toán'),
       ),
       body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(16.0),
         child: Form(
           key: _formKey,
@@ -231,6 +237,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               // Customer Name
               TextFormField(
                 controller: _nameController,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.name],
                 decoration: const InputDecoration(
                   labelText: 'Họ và tên khách hàng *',
                   prefixIcon: Icon(Icons.person_outline),
@@ -246,6 +254,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.telephoneNumber],
                 decoration: const InputDecoration(
                   labelText: 'Số điện thoại liên hệ *',
                   prefixIcon: Icon(Icons.phone_outlined),
@@ -267,6 +277,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
                 decoration: const InputDecoration(
                   labelText: 'Email nhận hóa đơn điện tử *',
                   prefixIcon: Icon(Icons.email_outlined),
@@ -289,6 +303,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               TextFormField(
                 controller: _addressController,
                 maxLines: 2,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.fullStreetAddress],
                 decoration: const InputDecoration(
                   labelText: 'Địa chỉ nhận hàng chi tiết *',
                   prefixIcon: Icon(Icons.location_on_outlined),
@@ -347,10 +363,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       const SizedBox(height: 4),
-                      const Text('Ngân hàng: Vietcombank (Chi nhánh TP.HCM)'),
-                      const Text('Số tài khoản: 0123 456 789'),
+                      Text('Ngân hàng: ${config.bankName}'),
+                      Text('Số tài khoản: ${config.bankAccountNumber}'),
                       Text(
-                          'Chủ tài khoản: ${config.storeName.toUpperCase()}'),
+                          'Chủ tài khoản: ${config.bankAccountName ?? config.storeName.toUpperCase()}'),
                       const Text('Nội dung: [Số điện thoại của bạn]'),
                     ],
                   ),

@@ -63,6 +63,8 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
         content: TextField(
           controller: emailCtrl,
           keyboardType: TextInputType.emailAddress,
+          autocorrect: false,
+          enableSuggestions: false,
           decoration: const InputDecoration(
             labelText: 'Email tài khoản Merchant',
             border: OutlineInputBorder(),
@@ -153,6 +155,10 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
                         decoration: const InputDecoration(
                           labelText: 'Email',
                           prefixIcon: Icon(Icons.email_outlined),
@@ -173,6 +179,8 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        autofillHints: const [AutofillHints.password],
                         decoration: InputDecoration(
                           labelText: 'Mật khẩu',
                           prefixIcon: const Icon(Icons.lock_outline),

@@ -110,6 +110,7 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _nameController,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Tên cửa hàng *',
                           border: OutlineInputBorder(),
@@ -121,6 +122,7 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _sloganController,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Slogan',
                           border: OutlineInputBorder(),
@@ -146,6 +148,8 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _hotlineController,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Hotline',
                           border: OutlineInputBorder(),
@@ -154,6 +158,7 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _addressController,
+                        textInputAction: TextInputAction.done,
                         decoration: const InputDecoration(
                           labelText: 'Địa chỉ',
                           border: OutlineInputBorder(),
