@@ -76,6 +76,30 @@ flowchart TD
     style DriftService fill:#16a34a,stroke:#4ade80,stroke-width:2px,color:#fff
 ```
 
+### 🧩 Các Mô Hình & Mẫu Thiết Kế Áp Dụng (Architectural Patterns)
+
+Hệ thống được thiết kế theo tư duy **thực dụng tinh gọn (Pragmatic Clean / Ponytail ethos)**, áp dụng các tiêu chuẩn kiến trúc hiện đại:
+
+1. **Layered / Clean-Lite Architecture & SOLID Principles:**
+   - **Presentation Layer (`screens/`, `widgets/`):** Giao diện đa nền tảng thích ứng (Adaptive UI), tách biệt Persona Khách hàng và Bảng điều khiển Thu ngân POS.
+   - **Application / State Layer (`providers/`):** Quản lý trạng thái bằng Riverpod theo nguyên lý **MVI / Uni-directional Data Flow (UDF)**: $\text{Action} \to \text{Notifier} \to \text{Immutable State} \to \text{UI Rebuild}$.
+   - **Domain / Contract Layer (`models/`, `services/store_service.dart`):** Định nghĩa thực thể trừu tượng (`Category`, `Product`, `Order`), cam kết **Zero Hardcoded Domain Coupling**.
+   - **Data Layer (`database/`, `services/`):** Động cơ dữ liệu kép (Dual-Engine) kết hợp CSDL nhúng và đám mây.
+   - **SOLID in Action:** Áp dụng triệt để *Single Responsibility* (tách bạch UI - Logic - Data) và *Dependency Inversion* (UI phụ thuộc trừu tượng `StoreService`, không phụ thuộc triển khai cụ thể).
+
+2. **Service-Repository Pattern (Mẫu kho lưu trữ dịch vụ):**
+   - Mọi thao tác truy xuất dữ liệu đều được đóng gói qua giao diện hợp đồng `StoreService`. Các widget giao diện hoàn toàn độc lập với nguồn dữ liệu (In-Memory, Drift SQLite, hoặc Supabase Cloud).
+
+3. **Offline-First Architecture with Transparent Fallback:**
+   - Ứng dụng luôn sẵn sàng phục vụ 100% chức năng ngay cả khi mất kết nối mạng hoàn toàn. `SupabaseStoreService` tự động chuyển tiếp truy vấn sang `DriftStoreService` (SQLite Engine) mà không gây gián đoạn trải nghiệm người dùng.
+
+4. **Ordered Row-Level Locking & Idempotent Transaction Pattern:**
+   - Kiểm soát giao dịch Flash Sale đồng thời cao bằng Stored Procedure Postgres với giải thuật sắp xếp ID sản phẩm tăng dần trước khi khóa dòng (`SELECT FOR UPDATE`), triệt tiêu 100% Deadlock và bảo vệ tính nguyên tử của tồn kho.
+   - Cơ chế **Idempotency Key (`x-idempotency-key`)** ngăn chặn lỗi tạo đơn trùng lặp và trừ kho 2 lần khi mạng di động rớt gói giữa chừng.
+
+5. **Metadata-Driven White-Label Engine (Single Source of Truth):**
+   - Định hướng toàn bộ nhận diện thương hiệu, mã màu, logo, hotline, đơn vị tiền tệ và thông số VietQR Napas 247 từ cấu hình trung tâm `StoreConfig.active`.
+
 ---
 
 ## 🔒 Kiểm Soát Tải Đồng Thời & Chống Deadlock (Deep Dive)
