@@ -56,7 +56,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Android APK (Release)
-        run: flutter build apk --release
+        run: flutter build apk --release --android-skip-build-dependency-validation
 
       - name: Stage Android Artifact
         run: |
