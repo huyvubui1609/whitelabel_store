@@ -1,11 +1,11 @@
 {
-    "name": "whitelabel_store",
-    "short_name": "whitelabel_store",
+    "name": "White-Label Store",
+    "short_name": "WhiteLabel",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#E11D48",
+    "theme_color": "#E11D48",
+    "description": "A customizable White-Label Store Management & Multi-Industry Retail Platform.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
