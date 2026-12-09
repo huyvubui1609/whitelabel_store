@@ -128,11 +128,12 @@ class _PosReceiptDialogState extends State<PosReceiptDialog> {
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [
               BoxShadow(
-                color: Colors.black.withAlpha(40),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
+                color: Color(0x1A000000),
+                blurRadius: 20,
+                offset: Offset(0, 8),
               ),
             ],
           ),
@@ -143,9 +144,9 @@ class _PosReceiptDialogState extends State<PosReceiptDialog> {
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   border: Border(
-                    bottom: BorderSide(color: Colors.grey.shade200),
+                    bottom: BorderSide(color: Color(0xFFE2E8F0)),
                   ),
                 ),
                 child: Row(
@@ -188,6 +189,7 @@ class _PosReceiptDialogState extends State<PosReceiptDialog> {
                     ),
                     const SizedBox(width: 4),
                     IconButton(
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                       icon: const Icon(Icons.close),
                       tooltip: 'Đóng',
                       onPressed: () => Navigator.of(context).pop(),
@@ -212,13 +214,13 @@ class _PosReceiptDialogState extends State<PosReceiptDialog> {
                       ),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.grey.shade300),
-                        boxShadow: [
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        boxShadow: const [
                           BoxShadow(
-                            color: Colors.black.withAlpha(20),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
+                            color: Color(0x0F000000),
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
                           ),
                         ],
                       ),
@@ -528,9 +530,9 @@ class _PosReceiptDialogState extends State<PosReceiptDialog> {
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   border: Border(
-                    top: BorderSide(color: Colors.grey.shade200),
+                    top: BorderSide(color: Color(0xFFE2E8F0)),
                   ),
                 ),
                 child: Row(

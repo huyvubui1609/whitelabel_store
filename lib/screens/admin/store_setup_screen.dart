@@ -98,28 +98,57 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Thiết lập Cửa hàng mới')),
+      appBar: AppBar(
+        title: const Text(
+          'Thiết lập Cửa hàng mới',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+        ),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: const Border(
+          bottom: BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+      ),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: Card(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A000000),
+                    blurRadius: 16,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(28),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
+                      const Text(
                         'Khởi tạo thương hiệu White-Label',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Cấu hình thông tin nhận diện cửa hàng và thiết lập giao diện storefront.',
+                        style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                      ),
+                      const SizedBox(height: 20),
                       TextFormField(
                         controller: _nameController,
                         textInputAction: TextInputAction.next,
@@ -180,6 +209,11 @@ class _StoreSetupScreenState extends ConsumerState<StoreSetupScreen> {
                       SizedBox(
                         height: 48,
                         child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
                           onPressed: _isSaving ? null : _createStore,
                           child: _isSaving
                               ? const SizedBox(

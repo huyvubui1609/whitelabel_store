@@ -45,7 +45,7 @@ class CartScreen extends ConsumerWidget {
                         },
                         child: const Text(
                           'Xóa hết',
-                          style: TextStyle(color: Colors.red),
+                          style: TextStyle(color: Color(0xFFEF4444)),
                         ),
                       ),
                     ],
@@ -54,7 +54,10 @@ class CartScreen extends ConsumerWidget {
               },
               child: const Text(
                 'Xóa hết',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(
+                  color: Color(0xFFEF4444),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
         ],
@@ -79,7 +82,12 @@ class CartScreen extends ConsumerWidget {
               separatorBuilder: (ctx, i) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final item = cartItems[index];
-                return Card(
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.all(12.0),
                     child: Row(
@@ -91,7 +99,7 @@ class CartScreen extends ConsumerWidget {
                           child: Container(
                             width: 64,
                             height: 64,
-                            color: colorScheme.surfaceContainerHighest,
+                            color: const Color(0xFFF1F5F9),
                             child: CachedNetworkImage(
                               imageUrl: item.product.imageUrl,
                               fit: BoxFit.cover,
@@ -104,10 +112,10 @@ class CartScreen extends ConsumerWidget {
                                 ),
                               ),
                               errorWidget: (ctx, url, err) => Container(
-                                color: colorScheme.surfaceContainerHighest,
+                                color: const Color(0xFFF1F5F9),
                                 child: const Icon(
-                                  Icons.broken_image,
-                                  color: Colors.grey,
+                                  Icons.inventory_2_outlined,
+                                  color: Color(0xFF94A3B8),
                                 ),
                               ),
                             ),
@@ -125,8 +133,9 @@ class CartScreen extends ConsumerWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 14,
+                                  color: Color(0xFF0F172A),
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -146,7 +155,7 @@ class CartScreen extends ConsumerWidget {
                                   Container(
                                     decoration: BoxDecoration(
                                       border: Border.all(
-                                        color: Colors.grey.shade300,
+                                        color: const Color(0xFFCBD5E1),
                                       ),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
@@ -223,7 +232,7 @@ class CartScreen extends ConsumerWidget {
                           height: 44,
                           child: IconButton(
                             icon: const Icon(Icons.delete_outline, size: 20),
-                            color: Colors.red.shade400,
+                            color: const Color(0xFFEF4444),
                             tooltip: 'Xóa món này',
                             onPressed: () {
                               ref
@@ -248,15 +257,11 @@ class CartScreen extends ConsumerWidget {
                 constraints: const BoxConstraints(maxWidth: 800),
                 child: Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(20),
-                    blurRadius: 8,
-                    offset: const Offset(0, -2),
-                  ),
-                ],
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                ),
               ),
               child: SafeArea(
                 child: Row(

@@ -107,49 +107,92 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Merchant Admin — Đăng nhập')),
+      appBar: AppBar(
+        title: const Text(
+          'Merchant Admin — Đăng nhập',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+        ),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: const Border(
+          bottom: BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+      ),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A000000),
+                    blurRadius: 16,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(28),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.admin_panel_settings,
-                        size: 56,
-                        color: colorScheme.primary,
+                      Center(
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: colorScheme.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 32,
+                            color: colorScheme.primary,
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                       Text(
                         _isSignUp
                             ? 'Đăng ký tài khoản Merchant'
                             : 'Đăng nhập Quản trị Cửa hàng',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
                       ),
                       const SizedBox(height: 20),
                       if (!SupabaseConfig.isInitialized)
                         Container(
                           margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest,
+                            color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
-                          child: const Text(
-                            'Chế độ Local: Chưa kết nối Supabase Cloud. Bạn có thể dùng chế độ Offline bên dưới.',
-                            style: TextStyle(fontSize: 12),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.info_outline, size: 16, color: Color(0xFF64748B)),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Chế độ Local: Chưa kết nối Supabase Cloud. Bạn có thể dùng chế độ Offline bên dưới.',
+                                  style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       TextFormField(
@@ -252,7 +295,13 @@ class _MerchantLoginScreenState extends ConsumerState<MerchantLoginScreen> {
                       SizedBox(
                         height: 44,
                         child: OutlinedButton.icon(
-                          icon: const Icon(Icons.offline_bolt_outlined),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          icon: const Icon(Icons.offline_bolt_outlined, size: 18),
                           label: const Text('Tiếp tục chế độ Offline (Local)'),
                             onPressed: () {
                               ref

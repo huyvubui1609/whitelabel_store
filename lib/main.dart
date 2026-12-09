@@ -79,6 +79,8 @@ class WhiteLabelStoreApp extends ConsumerWidget {
       title: config.storeName,
       debugShowCheckedModeBanner: false,
       theme: config.themeData,
+      darkTheme: config.darkThemeData,
+      themeMode: ThemeMode.system,
       home: home,
     );
   }

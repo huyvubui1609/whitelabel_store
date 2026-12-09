@@ -110,20 +110,26 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               ),
               if (cartItems.isNotEmpty)
                 Positioned(
-                  right: 8,
-                  top: 8,
+                  right: 6,
+                  top: 6,
                   child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    constraints:
+                        const BoxConstraints(minWidth: 18, minHeight: 18),
+                    decoration: BoxDecoration(
+                      color: config.primaryColor,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: Colors.white, width: 1.5),
                     ),
-                    child: Text(
-                      '${cartItems.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                    child: Center(
+                      child: Text(
+                        '${cartItems.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -144,15 +150,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ? null
           : Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(20),
-                    blurRadius: 8,
-                    offset: const Offset(0, -2),
-                  ),
-                ],
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                ),
               ),
               child: SafeArea(
                 child: Row(
@@ -227,23 +229,23 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   Widget _buildStockBadge() {
     if (widget.product.isOutOfStock) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: Colors.grey.shade200,
+          color: const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.grey.shade400),
+          border: Border.all(color: const Color(0xFFCBD5E1)),
         ),
-        child: Row(
+        child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.inventory_2_outlined, size: 14, color: Colors.grey.shade700),
-            const SizedBox(width: 4),
+            Icon(Icons.inventory_2_outlined, size: 13, color: Color(0xFF64748B)),
+            SizedBox(width: 4),
             Text(
               'Tạm hết hàng',
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey.shade800,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF475569),
               ),
             ),
           ],
@@ -252,23 +254,24 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     }
     if (widget.product.isLowStock) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: Colors.amber.shade50,
+          color: const Color(0xFFFEF3C7),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.amber.shade300),
+          border: Border.all(color: const Color(0xFFFCD34D)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.warning_amber_rounded, size: 14, color: Colors.amber.shade800),
+            const Icon(Icons.warning_amber_rounded,
+                size: 13, color: Color(0xFFD97706)),
             const SizedBox(width: 4),
             Text(
-              'Chỉ còn ${widget.product.stockQuantity} món',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.amber.shade900,
+              'Còn ${widget.product.stockQuantity}',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFFB45309),
               ),
             ),
           ],
@@ -282,7 +285,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     final isOutOfStock = widget.product.isOutOfStock;
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFCBD5E1)),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -392,6 +396,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                             color: colorScheme.primary,
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -565,6 +570,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                         color: colorScheme.primary,
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(width: 12),

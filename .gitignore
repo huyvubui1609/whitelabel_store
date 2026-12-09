@@ -46,6 +46,7 @@ app.*.map.json
 # CodeGraph & Graphify local caches
 .codegraph/
 graphify-out/
+.hallmark/
 
 # Environment files & Secrets
 .env*
