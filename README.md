@@ -1,5 +1,5 @@
 # White-Label Store Platform 🏪
-*An Enterprise-Grade, Offline-First, Multi-Tenant Retail Engine built with Flutter, Drift & Supabase.*
+*An offline-first, multi-tenant retail engine built with Flutter, Drift & Supabase.*
 
 [![CI Quality Gate](https://github.com/huyvubui1609/whitelabel_store/actions/workflows/ci.yml/badge.svg)](https://github.com/huyvubui1609/whitelabel_store/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/Tests-44%2F44%20Passed-success)](test/)
