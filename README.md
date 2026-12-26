@@ -1,65 +1,65 @@
-# White-Label Store Platform 🏪
-*An offline-first, multi-tenant retail engine built with Flutter, Drift & Supabase.*
+# White-Label Store Platform
+*Một nền tảng bán lẻ đa tenant, ưu tiên hoạt động offline, xây dựng bằng Flutter, Drift và Supabase.*
 
 [![CI Quality Gate](https://github.com/huyvubui1609/whitelabel_store/actions/workflows/ci.yml/badge.svg)](https://github.com/huyvubui1609/whitelabel_store/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/Tests-44%2F44%20Passed-success)](test/)
 [![Analyze](https://img.shields.io/badge/Analyze-0%20Issues-brightgreen)](AGENTS.md)
 [![Database](https://img.shields.io/badge/Database-Drift%20SQLite%20%2B%20Supabase%20Postgres-blue.svg)](docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md)
-[![Concurrency](https://img.shields.io/badge/Concurrency-Deadlock--Free%20Atomic-orange.svg)](docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md)
+[![Concurrency](https://img.shields.io/badge/Concurrency-Ordered%20Row%20Locks-orange.svg)](docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iOS%20%7C%20Web%20%7C%20macOS%20%7C%20Windows-lightgrey)](#-ma-trận-nền-tảng--điều-hướng-cross-platform)
 
 ---
 
-### 🌐 [TRẢI NGHIỆM TRỰC TIẾP TRÊN WEB (LIVE DEMO)](https://huyvubui1609.github.io/whitelabel_store/)
-> *Bấm vào link trên để dùng thử ứng dụng ngay trên trình duyệt (hỗ trợ cả giao diện Khách hàng Storefront lẫn Bảng điều khiển Thu ngân Desktop POS, quét mã VietQR và chuyển đổi thương hiệu tức thì).*
+### [Trải nghiệm trên web](https://huyvubui1609.github.io/whitelabel_store/)
+> Liên kết mở ứng dụng trong trình duyệt, gồm giao diện Storefront và bảng điều khiển Thu ngân Desktop POS.
 
 ---
 
-## 📖 Giới Thiệu Dự Án (Project Overview)
+## Giới thiệu dự án
 
 **White-Label Store Platform** là một nền tảng bán lẻ đa ngành hàng xây dựng trên **Flutter**, giải quyết bài toán: **Một cơ sở mã nguồn duy nhất (Single Unified Codebase) có thể nhân bản thành hàng trăm ứng dụng thương mại điện tử độc lập** (F&B, Tiệm Bánh, Quán Cà Phê, Chuỗi Thời Trang, Cửa hàng Tiện lợi, v.v.).
 
-Dự án được thiết kế theo chuẩn mã nguồn mở phục vụ mục đích **học tập, nghiên cứu kiến trúc hệ thống bán lẻ quy mô lớn** và **trình diễn kỹ năng kỹ thuật (Portfolio/Showcase)** cho các kỹ sư phần mềm.
+Dự án là source-available, phục vụ mục đích học tập, nghiên cứu kiến trúc hệ thống bán lẻ và trình bày kỹ năng kỹ thuật.
 
 ---
 
-## 🌟 Điểm Nhấn Kỹ Thuật Đột Phá (Key Engineering Highlights)
+## Điểm nổi bật kỹ thuật
 
 | Tính Năng Kỹ Thuật | Vấn Đề Thực Tế & Thách Thức | Giải Pháp Kỹ Thuật Được Triển Khai |
 | :--- | :--- | :--- |
 | **Zero Hardcoded Domain Logic** | Mã nguồn bị phụ thuộc chặt vào một ngành hàng cụ thể (ví dụ: hardcode `BanhScreen`, `CoffeeScreen`). | Toàn bộ nhận diện thương hiệu, mã màu, tiền tệ, logo và catalog vận hành hoàn toàn động từ cấu hình trung tâm `StoreConfig.active`. |
-| **Offline-First Zero-Data-Loss** | Mạng chập chờn tại quầy thu ngân hoặc hội chợ khiến POS ngưng trệ, mất đơn hàng. | Cơ chế đệm kép: Tự động lưu trữ cục bộ qua **Drift (SQLite Engine)** với bảng quan hệ và Stream phản ứng, tự động fallback khi mất kết nối Supabase. |
-| **Deadlock-Free High Concurrency** | Flash sale hàng nghìn người cùng mua sản phẩm cuối cùng gây race condition và khóa chết cơ sở dữ liệu. | Stored Procedure Postgres `create_order_with_items` thực hiện sắp xếp ID sản phẩm tăng dần trước khi gọi `SELECT FOR UPDATE`, triệt tiêu điều kiện Deadlock. |
+| **Offline-first** | Mạng chập chờn tại quầy thu ngân hoặc hội chợ có thể làm POS ngưng trệ. | Lưu trữ cục bộ bằng **Drift (SQLite Engine)** và chuyển sang Supabase fallback khi có kết nối. |
+| **Đồng thời đặt hàng** | Nhiều giao dịch có thể cùng mua sản phẩm cuối cùng và gây race condition. | Stored Procedure Postgres `create_order_with_items` sắp xếp ID sản phẩm tăng dần trước khi gọi `SELECT FOR UPDATE`, giảm tranh chấp khóa dòng. |
 | **Mobile Retry Storm Idempotency** | Thiết bị di động rớt mạng giữa chừng, client retry liên tục gây trừ kho 2 lần và trùng đơn. | Cơ chế **Idempotency Key (`x-idempotency-key`)**: Kiểm tra và hoàn trả đúng đơn hàng cũ nếu request retry từ client. |
 | **Smart Payments & POS Receipt** | Phải nhập thủ công số tiền chuyển khoản hoặc mua máy in cồng kềnh. | Tự động sinh mã **VietQR Napas 247** chuẩn định dạng ngân hàng kèm mã đơn hàng; định dạng hóa đơn nhiệt chuẩn **ESC/POS (80mm/58mm)**. |
-| **Cross-Platform Role Routing** | Cùng một app nhưng trải nghiệm desktop của chủ quán khác hoàn toàn trải nghiệm mobile của khách. | Điều hướng thông minh theo nền tảng: Desktop tự boot vào Admin Dashboard; Mobile/Web boot vào Customer Storefront. |
+| **Điều hướng theo vai trò và nền tảng** | Chủ quán và khách hàng cần giao diện sử dụng khác nhau. | Desktop mở Admin Dashboard; Mobile và Web mở Customer Storefront. |
 
 ---
 
-## 🏛️ Sơ Đồ Kiến Trúc Hệ Thống (Architecture Flow)
+## Sơ đồ kiến trúc
 
 ```mermaid
 flowchart TD
     subgraph Presentation ["Presentation Layer (Flutter Multiplatform)"]
-        Storefront["📱 Customer Storefront<br/>(Catalog, Filters, Cart, VietQR Checkout)"]
-        AdminPOS["💻 Merchant Admin POS<br/>(Inventory CRUD, Order Lifecycle, Thermal Receipt)"]
+        Storefront["Customer Storefront<br/>(Catalog, Filters, Cart, VietQR Checkout)"]
+        AdminPOS["Merchant Admin POS<br/>(Inventory CRUD, Order Lifecycle, Thermal Receipt)"]
     end
 
     subgraph StateAndContracts ["State Management & Abstraction"]
-        StoreConfig["⚙️ StoreConfig.active<br/>(Theme, Colors, Currency, Brand Presets)"]
-        StoreServiceContract["🔌 Abstract StoreService Contract"]
+        StoreConfig["StoreConfig.active<br/>(Theme, Colors, Currency, Brand Presets)"]
+        StoreServiceContract["Abstract StoreService Contract"]
     end
 
     subgraph DataLayer ["Data & Sync Engine"]
-        DriftService["💾 DriftStoreService<br/>(Local SQLite Engine / Offline Cache)"]
-        SupabaseService["☁️ SupabaseStoreService<br/>(PostgreSQL + Row-Level Security)"]
+        DriftService["DriftStoreService<br/>(Local SQLite Engine / Offline Cache)"]
+        SupabaseService["SupabaseStoreService<br/>(PostgreSQL + Row-Level Security)"]
     end
 
     subgraph BackendEngine ["Supabase Cloud & Concurrency Engine"]
-        PostgresRPC["⚡ RPC create_order_with_items<br/>(Ordered Row Locks + Atomic Decrement)"]
-        RLS["🔒 Multi-Tenant RLS Policies<br/>(Tenant Isolation & Role Guard)"]
-        Realtime["📡 Postgres Realtime Channels<br/>(Instant Stock Updates)"]
+        PostgresRPC["RPC create_order_with_items<br/>(Ordered Row Locks + Atomic Decrement)"]
+        RLS["Multi-Tenant RLS Policies<br/>(Tenant Isolation & Role Guard)"]
+        Realtime["Postgres Realtime Channels<br/>(Instant Stock Updates)"]
     end
 
     Presentation --> StateAndContracts
@@ -76,25 +76,25 @@ flowchart TD
     style DriftService fill:#16a34a,stroke:#4ade80,stroke-width:2px,color:#fff
 ```
 
-### 🧩 Các Mô Hình & Mẫu Thiết Kế Áp Dụng (Architectural Patterns)
+### Mẫu thiết kế được sử dụng
 
-Hệ thống được thiết kế theo tư duy **thực dụng tinh gọn (Pragmatic Clean / Ponytail ethos)**, áp dụng các tiêu chuẩn kiến trúc hiện đại:
+Hệ thống áp dụng Clean Architecture nhẹ và các nguyên tắc sau:
 
 1. **Layered / Clean-Lite Architecture & SOLID Principles:**
-   - **Presentation Layer (`screens/`, `widgets/`):** Giao diện đa nền tảng thích ứng (Adaptive UI), tách biệt Persona Khách hàng và Bảng điều khiển Thu ngân POS.
+   - **Presentation Layer (`screens/`, `widgets/`):** Giao diện thích ứng trên nhiều nền tảng, tách biệt giao diện Khách hàng và Thu ngân POS.
    - **Application / State Layer (`providers/`):** Quản lý trạng thái bằng Riverpod theo nguyên lý **MVI / Uni-directional Data Flow (UDF)**: $\text{Action} \to \text{Notifier} \to \text{Immutable State} \to \text{UI Rebuild}$.
    - **Domain / Contract Layer (`models/`, `services/store_service.dart`):** Định nghĩa thực thể trừu tượng (`Category`, `Product`, `Order`), cam kết **Zero Hardcoded Domain Coupling**.
    - **Data Layer (`database/`, `services/`):** Động cơ dữ liệu kép (Dual-Engine) kết hợp CSDL nhúng và đám mây.
-   - **SOLID in Action:** Áp dụng triệt để *Single Responsibility* (tách bạch UI - Logic - Data) và *Dependency Inversion* (UI phụ thuộc trừu tượng `StoreService`, không phụ thuộc triển khai cụ thể).
+   - **SOLID:** Tách UI, logic và dữ liệu theo Single Responsibility; UI phụ thuộc hợp đồng `StoreService` thay cho một triển khai cụ thể.
 
 2. **Service-Repository Pattern (Mẫu kho lưu trữ dịch vụ):**
    - Mọi thao tác truy xuất dữ liệu đều được đóng gói qua giao diện hợp đồng `StoreService`. Các widget giao diện hoàn toàn độc lập với nguồn dữ liệu (In-Memory, Drift SQLite, hoặc Supabase Cloud).
 
 3. **Offline-First Architecture with Transparent Fallback:**
-   - Ứng dụng luôn sẵn sàng phục vụ 100% chức năng ngay cả khi mất kết nối mạng hoàn toàn. `SupabaseStoreService` tự động chuyển tiếp truy vấn sang `DriftStoreService` (SQLite Engine) mà không gây gián đoạn trải nghiệm người dùng.
+   - Khi mất kết nối, các truy vấn có thể chuyển sang `DriftStoreService` (SQLite Engine).
 
 4. **Ordered Row-Level Locking & Idempotent Transaction Pattern:**
-   - Kiểm soát giao dịch Flash Sale đồng thời cao bằng Stored Procedure Postgres với giải thuật sắp xếp ID sản phẩm tăng dần trước khi khóa dòng (`SELECT FOR UPDATE`), triệt tiêu 100% Deadlock và bảo vệ tính nguyên tử của tồn kho.
+   - Giao dịch đồng thời dùng Stored Procedure Postgres và sắp xếp ID sản phẩm tăng dần trước khi khóa dòng (`SELECT FOR UPDATE`) để tránh tranh chấp khóa chéo.
    - Cơ chế **Idempotency Key (`x-idempotency-key`)** ngăn chặn lỗi tạo đơn trùng lặp và trừ kho 2 lần khi mạng di động rớt gói giữa chừng.
 
 5. **Metadata-Driven White-Label Engine (Single Source of Truth):**
@@ -102,9 +102,9 @@ Hệ thống được thiết kế theo tư duy **thực dụng tinh gọn (Prag
 
 ---
 
-## 🔒 Kiểm Soát Tải Đồng Thời & Chống Deadlock (Deep Dive)
+## Kiểm soát tải đồng thời
 
-Khi hàng nghìn giao dịch cùng đặt hàng trong đợt Flash Sale, xung đột tài nguyên sẽ dẫn tới Deadlock nếu các sản phẩm bị khóa theo thứ tự ngẫu nhiên.
+Các giao dịch có thể cùng đặt hàng trong đợt Flash Sale. Stored Procedure khóa các sản phẩm theo cùng thứ tự ID để tránh tranh chấp khóa chéo.
 
 ```mermaid
 sequenceDiagram
@@ -120,7 +120,7 @@ sequenceDiagram
     
     RPC->>DB: Khách A khóa Sản phẩm 1 (SELECT FOR UPDATE WHERE id = 1)
     RPC->>DB: Khách B cũng phải yêu cầu khóa Sản phẩm 1 trước -> B phải xếp hàng chờ A!
-    Note over ClientB,DB: Loại bỏ hoàn toàn khả năng khóa chéo lẫn nhau (No Deadlock)!
+    Note over ClientB,DB: Các giao dịch khóa dòng theo cùng thứ tự
     
     RPC->>DB: Khách A kiểm tra tồn kho & trừ kho nguyên tử
     RPC-->>ClientA: Đặt hàng thành công!
@@ -130,23 +130,23 @@ sequenceDiagram
     RPC-->>ClientB: Trả về lỗi thân thiện: 'Sản phẩm đã hết hàng!'
 ```
 
-> 📖 **Xem phân tích kỹ thuật chuyên sâu tại:** [docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md](docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md)
+> **Phân tích kỹ thuật:** [docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md](docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md)
 
 ---
 
-## 🎨 Các Thương Hiệu Mẫu Tích Hợp Sẵn (Brand Presets)
+## Các thương hiệu mẫu
 
 Chuyển đổi thương hiệu tức thì chỉ bằng 1 chạm trên thanh AppBar:
 
 | Thương hiệu | Ngành hàng | Bảng màu chủ đạo | Đơn vị tiền tệ | Tài khoản VietQR mẫu |
 | :--- | :--- | :--- | :---: | :---: |
-| 🍰 **Sweet Store** | Tiệm Bánh & Tráng Miệng | Vàng mật ong (`#FF8F00`) | `₫` (VND) | MBBank - `SWEET STORE` |
-| ☕ **Aura Coffee & Tea** | Quán Cà Phê & Trà Đặc Sản | Nâu cà phê gỗ (`#6D4C41`) | `₫` (VND) | Vietcombank - `AURA COFFEE` |
-| 👗 **Urban Style** | Thời Trang & Phụ Kiện | Xanh Indigo đậm (`#1A237E`) | `$` (USD) | Techcombank - `URBAN STYLE` |
+| **Sweet Store** | Tiệm Bánh & Tráng Miệng | Vàng mật ong (`#FF8F00`) | `₫` (VND) | MBBank - `SWEET STORE` |
+| **Aura Coffee & Tea** | Quán Cà Phê & Trà Đặc Sản | Nâu cà phê gỗ (`#6D4C41`) | `₫` (VND) | Vietcombank - `AURA COFFEE` |
+| **Urban Style** | Thời Trang & Phụ Kiện | Xanh Indigo đậm (`#1A237E`) | `$` (USD) | Techcombank - `URBAN STYLE` |
 
 ---
 
-## 💻 Ma Trận Nền Tảng & Điều Hướng (Cross-Platform)
+## Nền tảng và điều hướng
 
 ```mermaid
 flowchart TD
@@ -164,7 +164,7 @@ flowchart TD
 
 ---
 
-## 📁 Cấu Trúc Thư Mục Chuẩn (`lib/`)
+## Cấu trúc thư mục (`lib/`)
 
 ```
 lib/
@@ -199,9 +199,9 @@ lib/
 
 ---
 
-## 🚀 Khởi Chạy Dự Án Trong 3 Bước (Quick Start)
+## Khởi chạy dự án
 
-Dự án được tối ưu để **chạy được ngay 100% offline** mà không yêu cầu cấu hình cloud phức tạp:
+Dự án có thể chạy offline và không yêu cầu cấu hình cloud để thử một số luồng cơ bản:
 
 ```bash
 # 1. Clone repository
@@ -218,14 +218,11 @@ flutter run -d windows    # Trải nghiệm Bảng điều khiển Thu ngân POS
 
 ---
 
-## 🧪 Kiểm Soát Chất Lượng (Quality Assurance & CI/CD)
+## Kiểm soát chất lượng
 
-Hệ thống được bảo vệ bởi bộ quy chuẩn kỹ thuật nghiêm ngặt:
-
-* **Static Code Analysis:** `flutter analyze` đạt chuẩn **0 errors, 0 warnings**.
-* **Test Suite:** **44/44 tests passed** (Bao gồm unit tests cho logic tính tiền giỏ hàng, widget tests cho màn hình tương tác, và offline fallback tests).
+* **Static Code Analysis:** `flutter analyze`.
+* **Test Suite:** Unit test cho logic giỏ hàng, widget test cho màn hình tương tác và test offline fallback.
 * **Automated CI/CD:** Toàn bộ PR và commit được kiểm tra tự động qua GitHub Actions và tự động deploy Web Demo lên GitHub Pages.
-* **Security Audits:** Đã vượt qua kiểm định an toàn bảo mật cơ sở dữ liệu Cloudflare Security Audit & Supabase RLS Audit.
 
 ```bash
 # Chạy static analyzer
@@ -237,21 +234,20 @@ flutter test
 
 ---
 
-## 📚 Tài Liệu Kỹ Thuật (Documentation)
+## Tài liệu kỹ thuật
 
-* 🔬 **[Phân Tích Kiến Trúc Tải Đồng Thời & Offline-First](docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md)**
-* 🤝 **[Hướng Dẫn Đóng Góp & Học Tập Cho Sinh Viên (CONTRIBUTING.md)](CONTRIBUTING.md)**
-* 🌐 **[Trực Quan Hóa UI Flows & REST/RPC Calls (Interactive HTML)](docs/flows/ui_flows_and_api.html)**
-* 🛡️ **[Quy Chuẩn AI Agent & Triết Lý Ponytail (AGENTS.md)](AGENTS.md)**
+* **[Kiến trúc tải đồng thời và offline-first](docs/architecture/DEEP_DIVE_CONCURRENCY_AND_OFFLINE.md)**
+* **[Hướng dẫn đóng góp (CONTRIBUTING.md)](CONTRIBUTING.md)**
+* **[Sơ đồ UI flows và REST/RPC calls](docs/flows/ui_flows_and_api.html)**
+* **[Quy chuẩn AI agent và triết lý ponytail (AGENTS.md)](AGENTS.md)**
 
 ---
 
-## 📜 Giấy Phép & Bản Quyền (License)
+## Giấy phép
 
 Dự án được phát hành theo giấy phép **[PolyForm Noncommercial License 1.0.0](LICENSE)**:
 
-* ✅ **HOÀN TOÀN MIỄN PHÍ:** Dành cho tất cả các bạn sinh viên, học viên, giảng viên và cộng đồng lập trình viên sử dụng cho mục đích **Học tập, Nghiên cứu, Tham khảo mã nguồn, Làm đồ án tốt nghiệp, Thực hành Flutter**.
-* ❌ **PHI THƯƠNG MẠI:** Nghiêm cấm mọi hành vi đóng gói, bán lại, phân phối thương mại hoặc sử dụng vào mục đích kinh doanh kiếm lợi nhuận khi chưa có sự đồng ý bằng văn bản của tác giả.
+* **Phi thương mại:** Dùng cho học tập, nghiên cứu và phát triển phi thương mại.
 
 ---
 
