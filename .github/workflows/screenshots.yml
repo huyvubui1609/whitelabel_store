@@ -1,0 +1,65 @@
+name: Capture Web Screenshots
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * 0' # Weekly run to keep screenshots fresh
+
+jobs:
+  capture-screenshots:
+    name: Headless Browser Screenshots
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Playwright
+        run: |
+          npm install playwright
+          npx playwright install --with-deps chromium
+
+      - name: Capture Storefront & POS Screenshots
+        run: |
+          node -e '
+          const { chromium } = require("playwright");
+          (async () => {
+            const browser = await chromium.launch();
+            
+            // Mobile (390x844)
+            const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+            const mobilePage = await mobileCtx.newPage();
+            await mobilePage.goto("https://huyvubui1609.github.io/whitelabel_store/", { waitUntil: "networkidle", timeout: 30000 });
+            await mobilePage.waitForTimeout(5000);
+            await mobilePage.screenshot({ path: "docs/screenshots/whitelabel_mobile.png" });
+
+            // Desktop (1280x800)
+            const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+            const desktopPage = await desktopCtx.newPage();
+            await desktopPage.goto("https://huyvubui1609.github.io/whitelabel_store/", { waitUntil: "networkidle", timeout: 30000 });
+            await desktopPage.waitForTimeout(5000);
+            await desktopPage.screenshot({ path: "docs/screenshots/whitelabel_desktop.png" });
+
+            await browser.close();
+            console.log("Automated screenshots captured successfully!");
+          })();
+          '
+
+      - name: Commit and push updated screenshots
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots/
+          if git diff --staged --quiet; then
+            echo "Screenshots are identical, no commit needed."
+          else
+            git commit -m "chore(docs): refresh automated web screenshots"
+            git push
+          fi
